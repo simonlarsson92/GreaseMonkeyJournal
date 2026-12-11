@@ -72,6 +72,28 @@
                                 </div>
                             }
 
+                            <div class="mb-3 form-check">
+                                <input type="checkbox" class="form-check-input" id="isRecurring" @bind="reminder.IsRecurring" />
+                                <label class="form-check-label" for="isRecurring">Recurring reminder</label>
+                            </div>
+
+                            @if (reminder.IsRecurring)
+                            {
+                                <div class="row g-3 mb-3">
+                                    <div class="col-md-6">
+                                        <label for="intervalDays" class="form-label">Repeat every (days)</label>
+                                        <input type="number" class="form-control" id="intervalDays" @bind="reminder.RecurrenceIntervalDays" min="1" />
+                                    </div>
+                                    @if (selectedVehicle != null && selectedVehicle.SpeedometerType != SpeedometerType.None)
+                                    {
+                                        <div class="col-md-6">
+                                            <label for="intervalReading" class="form-label">Or every (@GetSpeedometerLabel(selectedVehicle.SpeedometerType))</label>
+                                            <input type="number" class="form-control" id="intervalReading" @bind="reminder.RecurrenceIntervalSpeedometerUnits" min="1" />
+                                        </div>
+                                    }
+                                </div>
+                            }
+
                             <button type="submit" class="btn btn-primary w-100">
                                 <i class="bi bi-plus-circle me-2"></i>Create Reminder
                             </button>

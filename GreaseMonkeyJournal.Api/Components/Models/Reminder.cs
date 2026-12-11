@@ -27,5 +27,9 @@ namespace GreaseMonkeyJournal.Api.Components.Models
         public string Type { get; set; } = string.Empty; // e.g., Repair, Maintenance
         
         public decimal? DueSpeedometerReading { get; set; } // Due reading in KM or Hours based on vehicle's speedometer type
+
+        public bool IsRecurring { get; set; }
+        public int? RecurrenceIntervalDays { get; set; }
+        public int? RecurrenceIntervalSpeedometerUnits { get; set; }
     }
 }
