@@ -8,10 +8,10 @@
 :root {
     /* Brand & Core Colors */
     --primary-color: #2F5233;
-    --secondary-color: #2F5233;
-    --success-color: #3C8C57;
-    --warning-color: #4a4949;
-    --danger-color: #4B6B47;
+    --secondary-color: #5A3820;
+    --success-color: #2E7D47;
+    --warning-color: #C8860A;
+    --danger-color: #CC6B3E;
     --info-color: #3C8C57;
     /* Semantic / Neutral Palette */
     --light-color: #F4E9D8;
@@ -24,10 +24,10 @@
     --navbar-bg: #f3e8d6;
     --card-bg: #FFFFFF;
     /* Text & Borders */
-    --bs-body-color: #444444;
+    --bs-body-color: #333333;
     --bs-border-color: #D4C5B0;
     --sidebar-text: #6B4226;
-    --heading-color: #000000;
+    --heading-color: #1A1A1A;
     /* Effects */
     --card-shadow: rgba(107, 66, 38, 0.15);
     /* Layout */
@@ -43,7 +43,7 @@
 [data-bs-theme="dark"] {
     --primary-color: #4B6B47;
     --secondary-color: #6B4226;
-    --success-color: #2b1a12;
+    --success-color: #3C8C57;
     --warning-color: #E2B84C;
     --danger-color: #CC6B3E;
     --info-color: #57B176;
