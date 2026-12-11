@@ -384,7 +384,24 @@ namespace GreaseMonkeyJournal.Api.Components.Services
                 await _logEntryService.AddAsync(logEntry);
 
                 // Optionally recreate reminder for future maintenance
-                if (recreate && newDueDate.HasValue)
+                if (reminder.IsRecurring && reminder.RecurrenceIntervalDays.HasValue)
+                {
+                    var newReminder = new Reminder
+                    {
+                        VehicleId = reminder.VehicleId,
+                        Description = reminder.Description,
+                        DueDate = logDate.AddDays(reminder.RecurrenceIntervalDays.Value),
+                        DueSpeedometerReading = reminder.DueSpeedometerReading,
+                        Type = reminder.Type,
+                        IsCompleted = false,
+                        IsRecurring = true,
+                        RecurrenceIntervalDays = reminder.RecurrenceIntervalDays,
+                        RecurrenceIntervalSpeedometerUnits = reminder.RecurrenceIntervalSpeedometerUnits
+                    };
+                    _context.Reminders.Add(newReminder);
+                    await _context.SaveChangesAsync();
+                }
+                else if (recreate && newDueDate.HasValue)
                 {
                     var newReminder = new Reminder
                     {
