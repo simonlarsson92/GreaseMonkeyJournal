@@ -346,4 +346,33 @@ public class LogEntryService : ILogEntryService
             throw new InvalidOperationException($"Failed to delete log entry with ID {id} from the database.", ex);
         }
     }
+
+    async Task<byte[]> ILogEntryService.GetLogEntriesCsvAsync(int vehicleId)
+    {
+        var entries = await _context.LogEntries
+            .Where(le => le.VehicleId == vehicleId)
+            .OrderBy(le => le.Date)
+            .ToListAsync();
+
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("Date,Type,Description,Cost,Speedometer Reading,Notes");
+        foreach (var entry in entries)
+        {
+            sb.AppendLine(string.Join(",",
+                CsvEscape(entry.Date?.ToString("yyyy-MM-dd") ?? ""),
+                CsvEscape(entry.Type),
+                CsvEscape(entry.Description),
+                CsvEscape(entry.Cost.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)),
+                CsvEscape(entry.SpeedometerReading?.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) ?? ""),
+                CsvEscape(entry.Notes ?? "")));
+        }
+        return System.Text.Encoding.UTF8.GetBytes(sb.ToString());
+    }
+
+    private static string CsvEscape(string value)
+    {
+        if (value.Contains(',') || value.Contains('"') || value.Contains('\n'))
+            return $"\"{value.Replace("\"", "\"\"")}\"";
+        return value;
+    }
 }

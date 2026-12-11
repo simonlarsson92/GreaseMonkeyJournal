@@ -281,4 +281,6 @@ public interface ILogEntryService
     /// </code>
     /// </example>
     Task DeleteAsync(int id);
+
+    Task<byte[]> GetLogEntriesCsvAsync(int vehicleId);
 }

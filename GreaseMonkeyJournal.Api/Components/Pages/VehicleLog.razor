@@ -14,9 +14,17 @@
                 <div class="card-header">
                     <div class="d-flex justify-content-between align-items-center">
                         <h5 class="card-title mb-0">Log Entries</h5>
-                        <button type="button" class="btn btn-primary" @onclick="ShowAddDialog">
-                            <i class="bi bi-plus-circle me-2"></i>Add Log Entry
-                        </button>
+                        <div class="d-flex gap-2">
+                            @if (IsSingleMode)
+                            {
+                                <button type="button" class="btn btn-outline-secondary" @onclick="ExportCsv">
+                                    <i class="bi bi-download me-2"></i>Export CSV
+                                </button>
+                            }
+                            <button type="button" class="btn btn-primary" @onclick="ShowAddDialog">
+                                <i class="bi bi-plus-circle me-2"></i>Add Log Entry
+                            </button>
+                        </div>
                     </div>
                 </div>
                 <div class="card-body">
@@ -168,6 +176,7 @@
     [Parameter] public int? vehicleId { get; set; }
     [Inject] private ILogEntryService LogEntryService { get; set; } = default!;
     [Inject] private ILogAttachmentService AttachmentService { get; set; } = default!;
+    [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IVehicleService VehicleService { get; set; } = default!;
     [Inject] private NavigationManager Navigation { get; set; } = default!;
     [Inject] private IUserSettingsService UserSettingsService { get; set; } = default!;
@@ -286,6 +295,14 @@
             return await LogEntryService.GetByVehicleIdAsync(vehicleId!.Value);
         else
             return await LogEntryService.GetAllAsync();
+    }
+
+    private async Task ExportCsv()
+    {
+        if (!vehicleId.HasValue) return;
+        var csvBytes = await LogEntryService.GetLogEntriesCsvAsync(vehicleId.Value);
+        var base64 = Convert.ToBase64String(csvBytes);
+        await JS.InvokeVoidAsync("gmjDownloadFile", base64, $"vehicle-{vehicleId}-logs.csv", "text/csv");
     }
 
     private string GetSpeedometerReadingDisplay(LogEntry logEntry)
