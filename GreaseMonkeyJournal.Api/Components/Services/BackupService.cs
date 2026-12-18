@@ -34,8 +34,16 @@ public class BackupService : IBackupService
 
     public async Task WriteBackupAsync(Stream output, CancellationToken ct)
     {
-        await using var archive = await ZipArchive.CreateAsync(output, ZipArchiveMode.Create, leaveOpen: true, entryNameEncoding: null, ct);
+        var asyncOutput = new AsyncWriteStream(output);
+        await using (var archive = await ZipArchive.CreateAsync(asyncOutput, ZipArchiveMode.Create, leaveOpen: true, entryNameEncoding: null, ct))
+        {
+            await WriteEntriesAsync(archive, ct);
+        }
+        await asyncOutput.FlushAsync(ct);
+    }
 
+    private async Task WriteEntriesAsync(ZipArchive archive, CancellationToken ct)
+    {
         // Keys match the data file names (data/<key>.json)
         var tables = new Dictionary<string, int>
         {
@@ -188,4 +196,56 @@ public class BackupService : IBackupService
         List<MissingAttachment> MissingAttachments);
 
     private sealed record MissingAttachment(int Id, string StoredFileName, string Reason);
+
+    /// <summary>
+    /// Write-only wrapper that never writes to the inner stream synchronously. Kestrel disallows synchronous IO,
+    /// but ZipArchive still writes small headers (data descriptors, central directory) with synchronous Write calls.
+    /// Those are buffered and sent ahead of the next asynchronous write or flush; file data passes straight through.
+    /// </summary>
+    private sealed class AsyncWriteStream(Stream inner) : Stream
+    {
+        private readonly MemoryStream _pending = new();
+
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => true;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override void Write(byte[] buffer, int offset, int count) => _pending.Write(buffer, offset, count);
+        public override void Write(ReadOnlySpan<byte> buffer) => _pending.Write(buffer);
+
+        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await WritePendingAsync(cancellationToken);
+            await inner.WriteAsync(buffer, cancellationToken);
+        }
+
+        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            WriteAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+        // Nothing is sent synchronously; pending bytes go out on the next WriteAsync or FlushAsync
+        public override void Flush() { }
+
+        public override async Task FlushAsync(CancellationToken cancellationToken)
+        {
+            await WritePendingAsync(cancellationToken);
+            await inner.FlushAsync(cancellationToken);
+        }
+
+        private async Task WritePendingAsync(CancellationToken cancellationToken)
+        {
+            if (_pending.Length == 0) return;
+            await inner.WriteAsync(_pending.GetBuffer().AsMemory(0, (int)_pending.Length), cancellationToken);
+            _pending.SetLength(0);
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+    }
 }

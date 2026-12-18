@@ -223,6 +223,22 @@ public class BackupServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task WriteBackupAsync_NeverWritesSynchronouslyToTheOutput()
+    {
+        using var context = GetDbContext();
+        AddAttachment(context, 51, "a.pdf");
+        File.WriteAllBytes(Path.Combine(_uploadsDir, "a.pdf"), [1, 2, 3]);
+        var output = new AsyncOnlyStream();
+
+        await CreateService(context).WriteBackupAsync(output, CancellationToken.None);
+
+        output.Inner.Position = 0;
+        using var archive = new ZipArchive(output.Inner, ZipArchiveMode.Read);
+        Assert.Equal(new byte[] { 1, 2, 3 }, ReadBytes(archive, "uploads/a.pdf"));
+        Assert.Equal(1, ReadJson(archive, "manifest.json").GetProperty("tables").GetProperty("logAttachments").GetInt32());
+    }
+
+    [Fact]
     public async Task WriteBackupAsync_DoesNotChangeTheDatabase()
     {
         using var context = GetDbContext();
@@ -241,5 +257,46 @@ public class BackupServiceTests : IDisposable
 
         Assert.Equal(before, Counts());
         Assert.Equal(new[] { "a.pdf" }, Directory.GetFiles(_uploadsDir).Select(Path.GetFileName));
+    }
+
+    /// <summary>
+    /// Non-seekable output that throws on synchronous writes and flushes, like Kestrel's response body
+    /// with AllowSynchronousIO = false.
+    /// </summary>
+    private sealed class AsyncOnlyStream : Stream
+    {
+        public MemoryStream Inner { get; } = new();
+
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => true;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override void Write(byte[] buffer, int offset, int count) =>
+            throw new InvalidOperationException("Synchronous operations are disallowed.");
+        public override void Write(ReadOnlySpan<byte> buffer) =>
+            throw new InvalidOperationException("Synchronous operations are disallowed.");
+        public override void Flush() =>
+            throw new InvalidOperationException("Synchronous operations are disallowed.");
+
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            Inner.Write(buffer.Span);
+            return ValueTask.CompletedTask;
+        }
+
+        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            WriteAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+        public override Task FlushAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
     }
 }
