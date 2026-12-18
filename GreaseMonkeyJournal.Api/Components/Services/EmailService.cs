@@ -123,7 +123,7 @@ public class EmailService : IEmailService
                 html += $@"
                 <div class='reminder-item reminder-today'>
                     <div class='vehicle-name'>{reminder.Vehicle?.Make} {reminder.Vehicle?.Model} ({reminder.Vehicle?.Year})</div>
-                    <div><strong>{reminder.Type}:</strong> {reminder.Description}</div>
+                    <div><strong>{LogEntryTypes.GetLabel(reminder.Type)}:</strong> {reminder.Description}</div>
                     <div class='due-date'>Due: {reminder.DueDate:MMMM dd, yyyy}</div>
                 </div>";
             }
@@ -142,7 +142,7 @@ public class EmailService : IEmailService
                 html += $@"
                 <div class='reminder-item reminder-1day'>
                     <div class='vehicle-name'>{reminder.Vehicle?.Make} {reminder.Vehicle?.Model} ({reminder.Vehicle?.Year})</div>
-                    <div><strong>{reminder.Type}:</strong> {reminder.Description}</div>
+                    <div><strong>{LogEntryTypes.GetLabel(reminder.Type)}:</strong> {reminder.Description}</div>
                     <div class='due-date'>Due: {reminder.DueDate:MMMM dd, yyyy}</div>
                 </div>";
             }
@@ -161,7 +161,7 @@ public class EmailService : IEmailService
                 html += $@"
                 <div class='reminder-item reminder-7day'>
                     <div class='vehicle-name'>{reminder.Vehicle?.Make} {reminder.Vehicle?.Model} ({reminder.Vehicle?.Year})</div>
-                    <div><strong>{reminder.Type}:</strong> {reminder.Description}</div>
+                    <div><strong>{LogEntryTypes.GetLabel(reminder.Type)}:</strong> {reminder.Description}</div>
                     <div class='due-date'>Due: {reminder.DueDate:MMMM dd, yyyy}</div>
                 </div>";
             }
