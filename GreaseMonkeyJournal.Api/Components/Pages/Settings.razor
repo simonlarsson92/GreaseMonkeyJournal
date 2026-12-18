@@ -19,7 +19,7 @@
                 </div>
 
                 <div class="card-body">
-                    <div class="d-flex gap-2 mb-4 pb-3 border-bottom">
+                    <div class="d-flex flex-wrap gap-2 mb-4 pb-3 border-bottom">
                         <button type="button"
                                 class="btn btn-sm rounded-pill @(activeTab == "general" ? "btn-primary" : "btn-outline-primary")"
                                 @onclick=@(() => activeTab = "general")>
@@ -30,11 +30,16 @@
                                 @onclick=@(() => activeTab = "notifications")>
                             <i class="bi bi-bell me-1"></i>Notifications
                         </button>
+                        <button type="button"
+                                class="btn btn-sm rounded-pill @(activeTab == "backup" ? "btn-primary" : "btn-outline-primary")"
+                                @onclick=@(() => activeTab = "backup")>
+                            <i class="bi bi-archive me-1"></i>Backup
+                        </button>
                     </div>
 
                     @* ── General tab ───────────────────────────── *@
                     <div class="@(activeTab == "general" ? "" : "d-none")">
-                        <EditForm Model="this" OnValidSubmit="SaveCurrencyAsync">
+                        <EditForm Model="this" OnValidSubmit="SaveDisplaySettingsAsync">
                             <div class="mb-3">
                                 <label for="currencyCode" class="form-label fw-semibold">Currency for costs</label>
                                 <select id="currencyCode" class="form-select" @bind="currencyCode">
@@ -44,6 +49,17 @@
                                     }
                                 </select>
                                 <div class="form-text">Used when displaying maintenance and repair costs.</div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="dateFormat" class="form-label fw-semibold">Date &amp; number format</label>
+                                <select id="dateFormat" class="form-select" @bind="dateFormat">
+                                    @foreach (var format in DateFormatOptions)
+                                    {
+                                        <option value="@format.Code">@format.Label</option>
+                                    }
+                                </select>
+                                <div class="form-text">Used when displaying dates and odometer/hour readings.</div>
                             </div>
 
                             @if (!string.IsNullOrEmpty(currencyMessage))
@@ -128,7 +144,7 @@
 
                                 <div class="text-muted small mb-4">
                                     <i class="bi bi-clock me-1"></i>Emails are dispatched daily at <strong>7:00 AM</strong> (server time).
-                                    Next scheduled: <strong>@NextDispatchTime</strong>
+                                    Next scheduled: <strong>@displayFormatter.DateAndTime(NextDispatchTime)</strong>
                                 </div>
 
                                 @* SMTP setup hint — native details/summary, no JS needed *@
@@ -164,11 +180,27 @@
                                         <i class="bi bi-save me-1"></i>Save
                                     </button>
                                     <span class="text-muted small">
-                                        Last saved: @notificationSettings.UpdatedAt.ToLocalTime().ToString("g")
+                                        Last saved: @displayFormatter.DateAndTime(notificationSettings.UpdatedAt.ToLocalTime())
                                     </span>
                                 </div>
                             </EditForm>
                         }
+                    </div>
+
+                    @* ── Backup tab ────────────────────────────── *@
+                    <div class="@(activeTab == "backup" ? "" : "d-none")">
+                        <p>
+                            Download everything in one zip file: vehicles, log entries, reminders, info cards,
+                            notification settings and attachment files.
+                        </p>
+                        <div class="alert alert-info py-2 mb-4 small">
+                            <i class="bi bi-info-circle me-2"></i>Importing this archive in the app isn't supported yet.
+                            To back up and restore a whole installation, use the volume-based steps under
+                            <strong>Backup and Restore</strong> in the README.
+                        </div>
+                        <a href="/api/backup" download class="btn btn-primary">
+                            <i class="bi bi-download me-1"></i>Download backup
+                        </a>
                     </div>
 
                 </div>
@@ -219,8 +251,10 @@
 @code {
     private string activeTab = "general";
 
-    // --- General (currency) ---
+    // --- General (display settings) ---
     private string currencyCode = "USD";
+    private string dateFormat = "en-US";
+    private DisplayFormatter displayFormatter = new("en-US", "USD");
     private bool isSavingCurrency;
     private string currencyMessage = string.Empty;
     private bool currencySuccess;
@@ -231,6 +265,15 @@
         new("EUR", "EUR (\u20ac)"),
         new("GBP", "GBP (\u00a3)"),
         new("SEK", "SEK (kr)")
+    ];
+
+    private static readonly List<DateFormatOption> DateFormatOptions =
+    [
+        new("en-US", "English (US)"),
+        new("en-GB", "English (UK)"),
+        new("sv-SE", "Swedish"),
+        new("de-DE", "German"),
+        new("ISO", "ISO (yyyy-MM-dd)")
     ];
 
     // --- Notifications ---
@@ -245,14 +288,14 @@
     private string triggerMessage = string.Empty;
     private bool triggerSuccess;
 
-    private static string NextDispatchTime
+    private DateTime NextDispatchTime
     {
         get
         {
             var now = DateTime.Now;
             var next = DateTime.Today.AddHours(7);
             if (now >= next) next = next.AddDays(1);
-            return next.ToString("ddd, MMM d 'at' h:mm tt");
+            return next;
         }
     }
 
@@ -265,16 +308,20 @@
     {
         if (!firstRender) return;
         currencyCode = await UserSettingsService.GetCurrencyCodeAsync();
+        dateFormat = await UserSettingsService.GetDateFormatAsync();
+        displayFormatter = new DisplayFormatter(dateFormat, currencyCode);
         StateHasChanged();
     }
 
-    private async Task SaveCurrencyAsync()
+    private async Task SaveDisplaySettingsAsync()
     {
         isSavingCurrency = true;
         currencyMessage = string.Empty;
         try
         {
             await UserSettingsService.SetCurrencyCodeAsync(currencyCode);
+            await UserSettingsService.SetDateFormatAsync(dateFormat);
+            displayFormatter = new DisplayFormatter(dateFormat, currencyCode);
             currencyMessage = "Display settings saved.";
             currencySuccess = true;
         }
@@ -356,4 +403,5 @@
     }
 
     private record CurrencyOption(string Code, string Label);
+    private record DateFormatOption(string Code, string Label);
 }

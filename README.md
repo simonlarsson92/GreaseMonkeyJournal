@@ -120,6 +120,7 @@ The application includes a comprehensive schema for vehicle maintenance tracking
 - Parts tracking and costs
 - Fuel consumption analysis
 - Service reminders and scheduling
+- Recurring reminders (every N days and/or every N km/hours) with a completion dialog that logs cost, reading and notes and schedules the next reminder
 - Email notification system for upcoming reminders
 - Categorized maintenance types
 
@@ -153,11 +154,67 @@ The application includes a comprehensive schema for vehicle maintenance tracking
 - **Purpose**: Enables secure communication between containers
 
 ### Volumes
-- **mariadb_data**: Persistent storage for MariaDB data
+- **mariadb_data** → `/var/lib/mysql`: Persistent storage for MariaDB data
+- **uploads_data** → `/app/uploads`: Log entry attachment files (photos, PDFs)
 - **seq_data**: Persistent storage for Seq logs and configuration
 - **uploads_data**: Persistent storage for log entry attachments (mounted at `/app/uploads`)
 - **dataprotection_keys**: Persistent storage for data protection keys (mounted at `/app/keys`). Keeping these keys across container restarts keeps users signed in; without the volume everyone has to log in again after a restart
 - **init.sql**: Database initialization script with schema and security setup
+
+## Backup and Restore
+
+All journal data lives in two places: the MariaDB database (`mariadb_data` volume) and the attachment files (`uploads_data` volume). Back up both.
+
+### In-app export
+
+Open **Settings → Backup** and click **Download backup**. The browser downloads `greasemonkey-backup-YYYY-MM-DD-HHMM.zip`, which holds:
+
+- `manifest.json`: format version, app version, database schema version (newest migration), export time (UTC), row count per table and any attachments whose files were missing
+- `data/*.json`: every row of every table (vehicles, log entries, reminders, notification settings, info cards, attachment records)
+- `uploads/`: the attachment files
+
+The archive is a readable copy of your data. **The in-app archive can't be imported yet**: to restore a whole installation, use the volume-based backup below.
+
+### Volume-based backup
+
+Run these from the folder that holds `docker-compose.yml` and `.env`. The volume name is prefixed with the Compose project name (by default the folder name); check it with `docker volume ls`.
+
+```bash
+# Load MYSQL_ROOT_PASSWORD and MYSQL_DATABASE from .env
+set -a; . ./.env; set +a
+
+# 1. Dump the database
+docker exec greasemonkey-mariadb mariadb-dump -u root -p"$MYSQL_ROOT_PASSWORD" \
+  --single-transaction --routines --triggers "$MYSQL_DATABASE" > greasemonkey.sql
+
+# 2. Copy the attachment files
+docker run --rm -v <project>_uploads_data:/data -v "$PWD":/backup alpine \
+  tar czf /backup/uploads.tgz -C /data .
+```
+
+Keep `greasemonkey.sql` and `uploads.tgz` together, and keep a copy of `.env` somewhere safe.
+
+### Restore from a volume backup
+
+Stop the app first so nothing writes while you restore; the database container must keep running.
+
+```bash
+set -a; . ./.env; set +a
+docker compose stop greasemonkeyjournal.api
+
+# 1. Restore the database (replaces the tables in the dump)
+docker exec -i greasemonkey-mariadb mariadb -u root -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" < greasemonkey.sql
+
+# 2. Restore the attachment files into the uploads volume
+docker run --rm -v <project>_uploads_data:/data -v "$PWD":/backup alpine \
+  tar xzf /backup/uploads.tgz -C /data
+
+docker compose start greasemonkeyjournal.api
+```
+
+### Unraid and bind mounts
+
+On Unraid (or any setup with bind mounts instead of named volumes), map **both** container paths to host folders: `/var/lib/mysql` for the MariaDB container and `/app/uploads` for the app container. Back up both host folders (stop the containers first for a consistent copy), or use the `mariadb-dump` command above for the database.
 
 ## Database Configuration
 

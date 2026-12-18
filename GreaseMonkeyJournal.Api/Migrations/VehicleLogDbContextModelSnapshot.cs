@@ -156,6 +156,15 @@ namespace GreaseMonkeyJournal.Migrations
                     b.Property<bool>("IsCompleted")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<bool>("IsRecurring")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<int?>("RecurrenceIntervalDays")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("RecurrenceIntervalSpeedometerUnits")
+                        .HasColumnType("decimal(65,30)");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasColumnType("longtext");
@@ -180,6 +189,9 @@ namespace GreaseMonkeyJournal.Migrations
 
                     b.Property<string>("Description")
                         .HasColumnType("longtext");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<string>("Make")
                         .IsRequired()
@@ -233,6 +245,53 @@ namespace GreaseMonkeyJournal.Migrations
                     b.HasIndex("VehicleId");
 
                     b.ToTable("VehicleInfoCards");
+                });
+
+            modelBuilder.Entity("GreaseMonkeyJournal.Api.Components.Models.VehiclePart", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal?>("LastPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<string>("PartNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<decimal?>("QuantityPerService")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<string>("Supplier")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<int>("VehicleId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VehicleId");
+
+                    b.ToTable("VehicleParts");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
@@ -475,6 +534,17 @@ namespace GreaseMonkeyJournal.Migrations
                     b.Navigation("Vehicle");
                 });
 
+            modelBuilder.Entity("GreaseMonkeyJournal.Api.Components.Models.VehiclePart", b =>
+                {
+                    b.HasOne("GreaseMonkeyJournal.Api.Components.Models.Vehicle", "Vehicle")
+                        .WithMany("Parts")
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Vehicle");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -534,6 +604,8 @@ namespace GreaseMonkeyJournal.Migrations
             modelBuilder.Entity("GreaseMonkeyJournal.Api.Components.Models.Vehicle", b =>
                 {
                     b.Navigation("InfoCards");
+
+                    b.Navigation("Parts");
 
                     b.Navigation("Reminders");
                 });

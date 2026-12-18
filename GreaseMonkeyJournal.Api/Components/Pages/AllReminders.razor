@@ -19,6 +19,23 @@
                 <div class="card-body">
                     @if (remindersList.Any())
                     {
+                        <ul class="nav nav-pills mb-3" aria-label="Filter reminders by status">
+                            @foreach (var option in FilterOptions)
+                            {
+                                var isActive = option.Status == _filter;
+                                <li class="nav-item">
+                                    <a class="nav-link @(isActive ? "active" : "")"
+                                       aria-current="@(isActive ? "page" : null)"
+                                       href="/reminders?status=@ReminderStatusFilter.ToQueryValue(option.Status)">
+                                        @option.Label
+                                        <span class="badge @(isActive ? "bg-light text-dark" : "bg-secondary") ms-1">@formatter.Number(CountFor(option.Status))</span>
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                    }
+                    @if (filteredReminders.Any())
+                    {
                         <div class="table-responsive">
                             <table class="table table-hover">
                                 <thead>
@@ -34,25 +51,31 @@
                                 <tbody>
                                     @foreach (var reminder in PagedReminders)
                                     {
-                                        <tr class="@(IsOverdue(reminder) ? "table-danger" : IsUpcoming(reminder) ? "table-warning" : "")">
-                                            <td>@reminder.Vehicle?.Make @reminder.Vehicle?.Model (@reminder.Vehicle?.Registration)</td>
+                                        <tr class="@(ReminderStatusFilter.IsOverdue(reminder, DateTime.Today) ? "table-danger" : ReminderStatusFilter.IsDueSoon(reminder, DateTime.Today) ? "table-warning" : "")">
+                                            <td>@reminder.Vehicle?.Make @reminder.Vehicle?.Model @(reminder.Vehicle?.GetIdentifierParenthetical())</td>
                                             <td>
-                                                @reminder.DueDate.ToShortDateString()
-                                                @if (IsOverdue(reminder))
+                                                @formatter.ShortDate(reminder.DueDate)
+                                                @if (ReminderStatusFilter.IsOverdue(reminder, DateTime.Today))
                                                 {
                                                     <i class="bi bi-exclamation-triangle text-danger ms-1" title="Overdue"></i>
                                                 }
-                                                else if (IsUpcoming(reminder))
+                                                else if (ReminderStatusFilter.IsDueSoon(reminder, DateTime.Today))
                                                 {
                                                     <i class="bi bi-clock text-warning ms-1" title="Due soon"></i>
                                                 }
                                             </td>
                                             <td>
-                                                <span class="badge @(reminder.Type == "repair" ? "bg-warning" : "bg-success")">
-                                                    @reminder.Type
+                                                <span class="badge @LogEntryTypes.GetBadgeClass(reminder.Type)">
+                                                    @LogEntryTypes.GetLabel(reminder.Type)
                                                 </span>
                                             </td>
-                                            <td>@reminder.Description</td>
+                                            <td>
+                                                @reminder.Description
+                                                @if (reminder.GetRecurrenceDisplay(reminder.Vehicle?.SpeedometerType ?? SpeedometerType.None) is string recurrence)
+                                                {
+                                                    <div class="small text-muted"><i class="bi bi-arrow-repeat me-1"></i>@recurrence</div>
+                                                }
+                                            </td>
                                             <td>
                                                 @if (reminder.IsCompleted)
                                                 {
@@ -71,10 +94,13 @@
                                                 <div class="d-flex gap-2">
                                                     @if (!reminder.IsCompleted)
                                                     {
-                                                        <button type="button" class="btn btn-sm btn-success" @onclick="() => CompleteReminderAsync(reminder)">
+                                                        <button type="button" class="btn btn-sm btn-success" @onclick="() => completingReminder = reminder">
                                                             <i class="bi bi-check-circle me-1"></i>Complete
                                                         </button>
                                                     }
+                                                    <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => ShowEditDialog(reminder)">
+                                                        <i class="bi bi-pencil me-1"></i>Edit
+                                                    </button>
                                                     <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => DeleteReminderAsync(reminder)">
                                                         <i class="bi bi-trash me-1"></i>Delete
                                                     </button>
@@ -89,7 +115,7 @@
                         {
                             <div class="d-flex justify-content-between align-items-center mt-3">
                                 <small class="text-muted">
-                                    Showing @PageStart&ndash;@PageEnd of @remindersList.Count entries
+                                    Showing @PageStart&ndash;@PageEnd of @filteredReminders.Count entries
                                 </small>
                                 <nav aria-label="Reminders pagination">
                                     <ul class="pagination pagination-sm mb-0">
@@ -107,6 +133,13 @@
                             </div>
                         }
                     }
+                    else if (remindersList.Any())
+                    {
+                        <div class="alert alert-info" role="alert">
+                            <i class="bi bi-info-circle me-2"></i>
+                            @EmptyFilterMessage
+                        </div>
+                    }
                     else
                     {
                         <div class="alert alert-info" role="alert">
@@ -119,6 +152,25 @@
         </div>
     </div>
 </div>
+
+@if (showEditDialog)
+{
+    <EditReminderDialog
+        @ref="editDialogComponent"
+        Reminder="selectedReminder"
+        SpeedometerType="selectedSpeedometerType"
+        OnReminderSaved="HandleReminderSaved"
+        OnClosed="HandleEditDialogClosed" />
+}
+
+@if (completingReminder != null)
+{
+    <CompleteReminderDialog @key="completingReminder.Id"
+        Reminder="completingReminder"
+        SpeedometerType="@(completingReminder.Vehicle?.SpeedometerType ?? SpeedometerType.None)"
+        OnCompleted="HandleReminderCompletedAsync"
+        OnCancel="() => completingReminder = null" />
+}
 
 @if (showSuccessMessage)
 {
@@ -140,33 +192,79 @@
     [Inject] private IReminderService ReminderService { get; set; } = default!;
     [Inject] private IVehicleService VehicleService { get; set; } = default!;
     [Inject] private IJSRuntime JSRuntime { get; set; } = default!;
+    [Inject] private IUserSettingsService UserSettingsService { get; set; } = default!;
+
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "status")]
+    public string? Status { get; set; }
 
     private const int PageSize = 25;
 
-    private List<Reminder> remindersList = new();
-    private IEnumerable<Reminder> PagedReminders => remindersList.Skip((_currentPage - 1) * PageSize).Take(PageSize);
-    private int TotalPages => (int)Math.Ceiling(remindersList.Count / (double)PageSize);
-    private int PageStart => remindersList.Any() ? (_currentPage - 1) * PageSize + 1 : 0;
-    private int PageEnd => Math.Min(_currentPage * PageSize, remindersList.Count);
+    private static readonly (ReminderStatus Status, string Label)[] FilterOptions =
+    {
+        (ReminderStatus.Overdue, "Overdue"),
+        (ReminderStatus.DueSoon, "Due soon"),
+        (ReminderStatus.Pending, "Pending"),
+        (ReminderStatus.Completed, "Completed"),
+        (ReminderStatus.All, "All")
+    };
 
+    private List<Reminder> remindersList = new();
+    private List<Reminder> filteredReminders = new();
+    private IEnumerable<Reminder> PagedReminders => filteredReminders.Skip((_currentPage - 1) * PageSize).Take(PageSize);
+    private int TotalPages => (int)Math.Ceiling(filteredReminders.Count / (double)PageSize);
+    private int PageStart => filteredReminders.Any() ? (_currentPage - 1) * PageSize + 1 : 0;
+    private int PageEnd => Math.Min(_currentPage * PageSize, filteredReminders.Count);
+
+    private string EmptyFilterMessage => _filter switch
+    {
+        ReminderStatus.Overdue => "No overdue reminders.",
+        ReminderStatus.DueSoon => "No reminders due in the next 7 days.",
+        ReminderStatus.Completed => "No completed reminders.",
+        _ => "No pending reminders."
+    };
+
+    private ReminderStatus _filter = ReminderStatus.Pending;
     private int _currentPage = 1;
     private bool showSuccessMessage = false;
     private string successMessage = "";
+    private bool showEditDialog = false;
+    private EditReminderDialog? editDialogComponent;
+    private Reminder? selectedReminder;
+    private SpeedometerType selectedSpeedometerType = SpeedometerType.None;
+    private Reminder? completingReminder;
+    private DisplayFormatter formatter = new("en-US", "USD");
 
     protected override async Task OnInitializedAsync()
     {
+        formatter = await UserSettingsService.GetDisplayFormatterAsync();
+        await LoadRemindersAsync();
+    }
+
+    protected override void OnParametersSet()
+    {
+        _filter = ReminderStatusFilter.Parse(Status);
+        _currentPage = 1;
+        ApplyFilter();
+    }
+
+    private async Task LoadRemindersAsync()
+    {
         var reminders = await ReminderService.GetAllRemindersWithVehicleAsync();
         remindersList = reminders.OrderBy(r => r.DueDate).ToList();
+        ApplyFilter();
     }
 
-    private bool IsOverdue(Reminder reminder)
+    private void ApplyFilter()
     {
-        return !reminder.IsCompleted && reminder.DueDate < DateTime.Today;
+        var today = DateTime.Today;
+        filteredReminders = remindersList.Where(r => ReminderStatusFilter.Matches(r, _filter, today)).ToList();
     }
 
-    private bool IsUpcoming(Reminder reminder)
+    private int CountFor(ReminderStatus status)
     {
-        return !reminder.IsCompleted && reminder.DueDate >= DateTime.Today && reminder.DueDate <= DateTime.Today.AddDays(7);
+        var today = DateTime.Today;
+        return remindersList.Count(r => ReminderStatusFilter.Matches(r, status, today));
     }
 
     private void PreviousPage()
@@ -179,32 +277,58 @@
         if (_currentPage < TotalPages) _currentPage++;
     }
 
-    private async Task CompleteReminderAsync(Reminder reminder)
+    private async Task HandleReminderCompletedAsync()
     {
-        var logDescription = $"Completed: {reminder.Description}";
-        var logDate = DateTime.Today;
-        bool recreate = false;
-        DateTime? newDueDate = null;
+        completingReminder = null;
+        await LoadRemindersAsync();
+        _currentPage = 1;
+        successMessage = "Reminder completed successfully!";
+        showSuccessMessage = true;
+        StateHasChanged();
 
-        if (await JSRuntime.InvokeAsync<bool>("confirm", $"Mark reminder '{reminder.Description}' as complete and create log entry?"))
+        await Task.Delay(3000);
+        showSuccessMessage = false;
+        StateHasChanged();
+    }
+
+    private async Task ShowEditDialog(Reminder reminder)
+    {
+        selectedReminder = reminder;
+        selectedSpeedometerType = reminder.Vehicle?.SpeedometerType ?? SpeedometerType.None;
+        showEditDialog = true;
+        StateHasChanged();
+        await Task.Yield();
+        if (editDialogComponent != null)
         {
-            recreate = await JSRuntime.InvokeAsync<bool>("confirm", "Recreate this reminder with a new due date?");
-            if (recreate)
-            {
-                newDueDate = DateTime.Today.AddDays(30);
-            }
-
-            await ReminderService.CompleteReminderAsync(reminder.Id, logDescription, logDate, recreate, newDueDate);
-            remindersList = (await ReminderService.GetAllRemindersWithVehicleAsync()).OrderBy(r => r.DueDate).ToList();
-            _currentPage = 1;
-            successMessage = "Reminder completed successfully!";
-            showSuccessMessage = true;
-            StateHasChanged();
-
-            await Task.Delay(3000);
-            showSuccessMessage = false;
-            StateHasChanged();
+            await editDialogComponent.ShowModal();
         }
+    }
+
+    private async Task HandleReminderSaved(Reminder reminder)
+    {
+        await ReminderService.UpdateReminderAsync(reminder);
+        await LoadRemindersAsync();
+        _currentPage = 1;
+        successMessage = "Reminder updated successfully!";
+        showSuccessMessage = true;
+        StateHasChanged();
+
+        // Not awaited, so the dialog can close while the toast is still showing
+        _ = HideSuccessMessageAfterDelayAsync();
+    }
+
+    private async Task HideSuccessMessageAfterDelayAsync()
+    {
+        await Task.Delay(3000);
+        showSuccessMessage = false;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void HandleEditDialogClosed()
+    {
+        showEditDialog = false;
+        selectedReminder = null;
+        StateHasChanged();
     }
 
     private async Task DeleteReminderAsync(Reminder reminder)
@@ -212,7 +336,7 @@
         if (await JSRuntime.InvokeAsync<bool>("confirm", $"Delete reminder '{reminder.Description}'?"))
         {
             await ReminderService.DeleteReminderAsync(reminder.Id);
-            remindersList = (await ReminderService.GetAllRemindersWithVehicleAsync()).OrderBy(r => r.DueDate).ToList();
+            await LoadRemindersAsync();
             _currentPage = 1;
             successMessage = "Reminder deleted successfully!";
             showSuccessMessage = true;

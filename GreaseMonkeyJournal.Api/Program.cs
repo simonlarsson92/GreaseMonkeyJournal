@@ -136,6 +136,24 @@ try
         return Results.File(download.Content, download.ContentType, download.FileName);
     });
 
+    // Backup export: streams a zip of every table plus attachment files straight to the response (requires a signed-in user via the fallback policy)
+    app.MapGet("/api/backup", async (HttpContext httpContext, IBackupService backupService) =>
+    {
+        var response = httpContext.Response;
+        response.ContentType = "application/zip";
+        response.Headers.ContentDisposition = $"attachment; filename=\"greasemonkey-backup-{DateTime.Now:yyyy-MM-dd-HHmm}.zip\"";
+        response.Headers.CacheControl = "no-store";
+        await backupService.WriteBackupAsync(response.Body, httpContext.RequestAborted);
+    });
+
+    // CSV export of maintenance logs (one vehicle, or all vehicles when vehicleId is omitted; requires a signed-in user via the fallback policy)
+    app.MapGet("/api/logs/export", async (int? vehicleId, ILogExportService exportService) =>
+    {
+        var export = await exportService.ExportAsync(vehicleId);
+        if (export == null) return Results.NotFound();
+        return Results.File(export.Content, export.ContentType, export.FileName);
+    });
+
     // Sign out; a POST with an antiforgery token (bound through the form) is required
     app.MapPost("/account/logout", async (IFormCollection form, SignInManager<IdentityUser> signInManager) =>
     {
@@ -184,6 +202,11 @@ try
                     throw;
                 }
             }
+        }
+        else
+        {
+            // Non-relational providers (the E2E tests' in-memory database) have no migrations
+            await context.Database.EnsureCreatedAsync();
         }
     }
 
