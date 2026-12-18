@@ -179,7 +179,7 @@
         }
         else
         {
-            Vehicles = await VehicleService.GetAllAsync();
+            Vehicles = await VehicleService.GetActiveAsync();
         }
 
         SetEntryFromParameters();
