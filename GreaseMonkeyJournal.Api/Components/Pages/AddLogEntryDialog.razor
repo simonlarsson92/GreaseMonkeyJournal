@@ -110,8 +110,21 @@
                         }
                     </div>
 
+                    @if (!string.IsNullOrEmpty(saveError))
+                    {
+                        <div class="alert alert-danger py-2 mb-0">
+                            <i class="bi bi-exclamation-triangle me-2"></i>@saveError
+                        </div>
+                    }
+
                     <div class="modal-footer">
-                        <button type="submit" class="btn btn-primary">@SaveButtonText</button>
+                        <button type="submit" class="btn btn-primary" disabled="@isSaving">
+                            @if (isSaving)
+                            {
+                                <span class="spinner-border spinner-border-sm me-2"></span>
+                            }
+                            @SaveButtonText
+                        </button>
                         <button type="button" class="btn btn-secondary" @onclick="CloseDialog">Cancel</button>
                     </div>
                 </EditForm>
@@ -135,6 +148,8 @@
     private List<LogAttachment> existingAttachments = new();
     private List<int> attachmentsToDelete = new();
     private string fileError = "";
+    private bool isSaving;
+    private string saveError = "";
     private bool IsEditMode => entry.Id > 0;
     private string DialogTitle => IsEditMode ? "Edit Log Entry" : "Add Log Entry";
     private string SaveButtonText => IsEditMode ? "Save Changes" : "Add";
@@ -219,8 +234,23 @@
     {
         if (entry.VehicleId > 0 && !string.IsNullOrWhiteSpace(entry.Description) && !string.IsNullOrWhiteSpace(entry.Type))
         {
-            var submission = new LogEntrySubmission(entry, newFiles, attachmentsToDelete);
-            await OnLogEntryAdded.InvokeAsync(submission);
+            isSaving = true;
+            saveError = "";
+            try
+            {
+                var submission = new LogEntrySubmission(entry, newFiles, attachmentsToDelete);
+                await OnLogEntryAdded.InvokeAsync(submission);
+            }
+            catch (Exception ex)
+            {
+                saveError = $"Could not save log entry: {ex.Message}";
+                return;
+            }
+            finally
+            {
+                isSaving = false;
+            }
+
             await CloseDialog();
         }
     }
@@ -255,6 +285,7 @@
         newFiles = new();
         attachmentsToDelete = new();
         fileError = "";
+        saveError = "";
         selectedVehicle = Vehicles?.FirstOrDefault(v => v.Id == entry.VehicleId);
     }
 

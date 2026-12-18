@@ -1,0 +1,130 @@
+@using Microsoft.AspNetCore.Components.Forms
+
+<!-- Modal -->
+<div class="modal fade" id="editReminderModal" tabindex="-1" aria-labelledby="editReminderModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="editReminderModalLabel">Edit Reminder</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" @onclick="CloseDialog"></button>
+            </div>
+
+            <div class="modal-body">
+                <EditForm Model="reminder" OnValidSubmit="Save">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary class="text-danger" />
+
+                    <div class="mb-3">
+                        <label for="editDescription" class="form-label">Description *</label>
+                        <input type="text" class="form-control" id="editDescription" @bind="reminder.Description" required />
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="editType" class="form-label">Type *</label>
+                        <select id="editType" class="form-select" @bind="reminder.Type" required>
+                            <option value="">Select type...</option>
+                            @foreach (var type in LogEntryTypes.All)
+                            {
+                                <option value="@type.Value">@type.Label</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="editDueDate" class="form-label">Due Date *</label>
+                        <input type="date" class="form-control" id="editDueDate" @bind="reminder.DueDate" @bind:format="yyyy-MM-dd" required />
+                    </div>
+
+                    @if (SpeedometerType != SpeedometerType.None)
+                    {
+                        <div class="mb-3">
+                            <label for="editDueReading" class="form-label">Due @GetSpeedometerLabel(SpeedometerType)</label>
+                            <input type="number" class="form-control" id="editDueReading" @bind="reminder.DueSpeedometerReading" step="0.01" />
+                        </div>
+                    }
+
+                    <div class="modal-footer">
+                        <button type="submit" class="btn btn-primary">Save Changes</button>
+                        <button type="button" class="btn btn-secondary" @onclick="CloseDialog">Cancel</button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public Reminder? Reminder { get; set; }
+    [Parameter] public SpeedometerType SpeedometerType { get; set; }
+    [Parameter] public EventCallback<Reminder> OnReminderSaved { get; set; }
+    [Parameter] public EventCallback OnClosed { get; set; }
+    [Inject] private IJSRuntime JSRuntime { get; set; } = default!;
+
+    private Reminder reminder = new();
+    private Reminder? sourceReminder;
+
+    protected override void OnParametersSet()
+    {
+        SetReminderFromParameters();
+    }
+
+    public async Task ShowModal()
+    {
+        // Start from the saved values, so edits discarded with Escape or a backdrop click don't reappear
+        CopyFromReminder();
+        StateHasChanged();
+        await JSRuntime.InvokeVoidAsync("eval", "new bootstrap.Modal(document.getElementById('editReminderModal')).show()");
+    }
+
+    private string GetSpeedometerLabel(SpeedometerType speedometerType)
+    {
+        return speedometerType switch
+        {
+            SpeedometerType.KM => "Kilometers",
+            SpeedometerType.Hours => "Hours",
+            _ => "Reading"
+        };
+    }
+
+    private async Task Save()
+    {
+        if (!string.IsNullOrWhiteSpace(reminder.Description) && !string.IsNullOrWhiteSpace(reminder.Type))
+        {
+            await OnReminderSaved.InvokeAsync(reminder);
+            await CloseDialog();
+        }
+    }
+
+    private void SetReminderFromParameters()
+    {
+        // Only copy when a different reminder is passed, so a parent re-render keeps unsaved edits
+        if (Reminder is not null && !ReferenceEquals(Reminder, sourceReminder))
+        {
+            CopyFromReminder();
+        }
+    }
+
+    private void CopyFromReminder()
+    {
+        if (Reminder is not null)
+        {
+            sourceReminder = Reminder;
+            reminder = new Reminder
+            {
+                Id = Reminder.Id,
+                VehicleId = Reminder.VehicleId,
+                IsCompleted = Reminder.IsCompleted,
+                Description = Reminder.Description,
+                Type = Reminder.Type,
+                DueDate = Reminder.DueDate,
+                DueSpeedometerReading = Reminder.DueSpeedometerReading
+            };
+        }
+    }
+
+    private async Task CloseDialog()
+    {
+        await JSRuntime.InvokeVoidAsync("eval", "bootstrap.Modal.getInstance(document.getElementById('editReminderModal'))?.hide()");
+        await OnClosed.InvokeAsync();
+    }
+}
