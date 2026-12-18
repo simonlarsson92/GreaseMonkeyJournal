@@ -25,7 +25,7 @@
                         <div class="row g-2 align-items-end mb-3">
                             @if (!IsSingleMode)
                             {
-                                <div class="col-md">
+                                <div class="col-12 col-sm-6 col-xl">
                                     <label for="filter-vehicle" class="form-label">Vehicle</label>
                                     <select id="filter-vehicle" class="form-select" @bind="filterVehicleId" @bind:after="ResetPage">
                                         <option value="">All vehicles</option>
@@ -36,7 +36,7 @@
                                     </select>
                                 </div>
                             }
-                            <div class="col-md">
+                            <div class="col-12 col-sm-6 col-xl">
                                 <label for="filter-type" class="form-label">Type</label>
                                 <select id="filter-type" class="form-select" @bind="filterType" @bind:after="ResetPage">
                                     <option value="">All types</option>
@@ -44,20 +44,20 @@
                                     <option value="maintenance">Maintenance</option>
                                 </select>
                             </div>
-                            <div class="col-md">
+                            <div class="col-12 col-sm-6 col-xl">
                                 <label for="filter-from" class="form-label">From</label>
                                 <input id="filter-from" type="date" class="form-control" @bind="filterFrom" @bind:after="ResetPage" />
                             </div>
-                            <div class="col-md">
+                            <div class="col-12 col-sm-6 col-xl">
                                 <label for="filter-to" class="form-label">To</label>
                                 <input id="filter-to" type="date" class="form-control" @bind="filterTo" @bind:after="ResetPage" />
                             </div>
-                            <div class="col-md-3">
+                            <div class="col-12 col-sm-6 col-xl">
                                 <label for="filter-search" class="form-label">Search</label>
                                 <input id="filter-search" type="search" class="form-control" placeholder="Description or notes"
                                        @bind="searchText" @bind:event="oninput" @bind:after="ResetPage" />
                             </div>
-                            <div class="col-md-auto">
+                            <div class="col-12 col-sm-auto">
                                 <button type="button" class="btn btn-outline-secondary" @onclick="ClearFilters">
                                     <i class="bi bi-x-circle me-1"></i>Clear filters
                                 </button>
