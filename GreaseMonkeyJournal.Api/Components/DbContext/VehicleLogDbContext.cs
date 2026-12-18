@@ -12,6 +12,7 @@ public class VehicleLogDbContext : Microsoft.EntityFrameworkCore.DbContext
     public DbSet<NotificationSettings> NotificationSettings { get; set; } = default!;
     public DbSet<VehicleInfoCard> VehicleInfoCards { get; set; } = default!;
     public DbSet<LogAttachment> LogAttachments { get; set; } = default!;
+    public DbSet<VehiclePart> VehicleParts { get; set; } = default!;
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Vehicle>().HasKey(v => v.Id);
@@ -45,6 +46,22 @@ public class VehicleLogDbContext : Microsoft.EntityFrameworkCore.DbContext
             .HasForeignKey(c => c.VehicleId);
         modelBuilder.Entity<VehicleInfoCard>()
             .HasIndex(c => c.VehicleId);
+
+        // VehiclePart relationship
+        modelBuilder.Entity<VehiclePart>().HasKey(p => p.Id);
+        modelBuilder.Entity<VehiclePart>()
+            .HasOne(p => p.Vehicle)
+            .WithMany(v => v.Parts)
+            .HasForeignKey(p => p.VehicleId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<VehiclePart>()
+            .HasIndex(p => p.VehicleId);
+        modelBuilder.Entity<VehiclePart>()
+            .Property(p => p.LastPrice)
+            .HasPrecision(18, 2);
+        modelBuilder.Entity<VehiclePart>()
+            .Property(p => p.QuantityPerService)
+            .HasPrecision(18, 3);
 
         // LogAttachment relationship
         modelBuilder.Entity<LogAttachment>().HasKey(a => a.Id);

@@ -27,6 +27,7 @@ public static class ServiceCollectionExtensions
 
         // Register vehicle information card services
         services.AddScoped<IVehicleInfoCardService, VehicleInfoCardService>();
+        services.AddScoped<IVehiclePartService, VehiclePartService>();
 
         // Register user settings service
         services.AddScoped<IUserSettingsService, UserSettingsService>();
