@@ -311,4 +311,45 @@ public class VehicleLogTests : BunitContext
         Assert.DoesNotContain("No entries match the current filters", cut.Markup);
         Assert.Empty(cut.FindAll("#filter-type"));
     }
+
+    private IRenderedComponent<VehicleLog> RenderAttachmentsModal(LogAttachment attachment)
+    {
+        var entry = Entry(10, Car, "maintenance", new DateTime(2025, 1, 1), "Oil change");
+        entry.Attachments = new List<LogAttachment> { attachment };
+        var cut = RenderAll(new List<LogEntry> { entry });
+        cut.FindAll("button").First(b => b.QuerySelector(".bi-paperclip") != null).Click();
+        return cut;
+    }
+
+    [Fact]
+    public void ImageAttachment_RendersLazyThumbnail()
+    {
+        var cut = RenderAttachmentsModal(new LogAttachment { Id = 5, FileName = "engine.jpg", ContentType = "image/jpeg", FileSizeBytes = 2048 });
+
+        var img = cut.Find(".modal-body img");
+        Assert.Equal("/api/attachments/5", img.GetAttribute("src"));
+        Assert.Equal("engine.jpg", img.GetAttribute("alt"));
+        Assert.Equal("lazy", img.GetAttribute("loading"));
+        Assert.NotNull(img.Closest("a[href='/api/attachments/5'][target='_blank']"));
+    }
+
+    [Fact]
+    public void PdfAttachment_RendersPdfIconAndNoImage()
+    {
+        var cut = RenderAttachmentsModal(new LogAttachment { Id = 6, FileName = "invoice.pdf", ContentType = "application/pdf", FileSizeBytes = 4096 });
+
+        Assert.Single(cut.FindAll(".modal-body .bi-file-earmark-pdf"));
+        Assert.Empty(cut.FindAll(".modal-body img"));
+    }
+
+    [Fact]
+    public void ImageLoadError_FallsBackToImageIcon()
+    {
+        var cut = RenderAttachmentsModal(new LogAttachment { Id = 7, FileName = "missing.png", ContentType = "image/png", FileSizeBytes = 1024 });
+
+        cut.Find(".modal-body img").TriggerEvent("onerror", new Microsoft.AspNetCore.Components.Web.ErrorEventArgs());
+
+        Assert.Empty(cut.FindAll(".modal-body img"));
+        Assert.Single(cut.FindAll(".modal-body .bi-file-image"));
+    }
 }

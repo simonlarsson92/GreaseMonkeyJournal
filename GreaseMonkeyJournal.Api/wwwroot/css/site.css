@@ -500,6 +500,7 @@ h1, h2, h3, h4, h5, h6, .navbar-brand {
 .modal-content { background-color: var(--card-bg); border: 1px solid var(--bs-border-color); color: var(--bs-body-color); }
 .modal-header { background-color: var(--bs-tertiary-bg); border-bottom: 1px solid var(--bs-border-color); }
 .modal-footer { background-color: var(--bs-tertiary-bg); border-top: 1px solid var(--bs-border-color); }
+.attachment-thumb { width: 48px; height: 48px; object-fit: cover; flex-shrink: 0; border-radius: 0.25rem; }
 
 /* =============================================================
    SPINNER
