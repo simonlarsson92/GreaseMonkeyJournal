@@ -233,9 +233,9 @@ namespace GreaseMonkeyJournal.Api.Components.Services
 
         /// <inheritdoc />
         /// <remarks>
-        /// This implementation updates the entire entity using Entity Framework's Update method,
-        /// which marks all properties as modified. The method ensures that changes are properly
-        /// tracked and persisted to the database while maintaining referential integrity.
+        /// This implementation loads the tracked reminder by Id and copies only Description, Type,
+        /// DueDate and DueSpeedometerReading onto it, so a detached copy can be passed safely.
+        /// VehicleId, IsCompleted and Id are never changed.
         /// </remarks>
         /// <exception cref="ArgumentNullException">
         /// Thrown when the reminder parameter is null.
@@ -247,7 +247,8 @@ namespace GreaseMonkeyJournal.Api.Components.Services
         /// Thrown when the reminder has been modified by another process since it was loaded.
         /// </exception>
         /// <exception cref="InvalidOperationException">
-        /// Thrown when the database context has been disposed or when there are connectivity issues.
+        /// Thrown when no reminder exists with the specified Id, when the database context has been
+        /// disposed, or when there are connectivity issues.
         /// </exception>
         async Task IReminderService.UpdateReminderAsync(Reminder reminder)
         {
@@ -256,12 +257,24 @@ namespace GreaseMonkeyJournal.Api.Components.Services
                 
             try
             {
-                _context.Reminders.Update(reminder);
+                var existing = await _context.Reminders.FindAsync(reminder.Id);
+                if (existing == null)
+                    throw new InvalidOperationException($"Reminder with ID {reminder.Id} not found in the database.");
+
+                existing.Description = reminder.Description;
+                existing.Type = reminder.Type;
+                existing.DueDate = reminder.DueDate;
+                existing.DueSpeedometerReading = reminder.DueSpeedometerReading;
                 await _context.SaveChangesAsync();
             }
             catch (DbUpdateException)
             {
                 // Re-throw database-specific exceptions as-is for proper handling upstream
+                throw;
+            }
+            catch (InvalidOperationException)
+            {
+                // Re-throw the not-found exception without wrapping it
                 throw;
             }
             catch (Exception ex)
