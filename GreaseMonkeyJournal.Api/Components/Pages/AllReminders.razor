@@ -48,8 +48,8 @@
                                                 }
                                             </td>
                                             <td>
-                                                <span class="badge @(reminder.Type == "repair" ? "bg-warning" : "bg-success")">
-                                                    @reminder.Type
+                                                <span class="badge @LogEntryTypes.GetBadgeClass(reminder.Type)">
+                                                    @LogEntryTypes.GetLabel(reminder.Type)
                                                 </span>
                                             </td>
                                             <td>

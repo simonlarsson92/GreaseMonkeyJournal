@@ -27,9 +27,15 @@
             <div class="col-12">
                 <div class="card mb-4">
                     <div class="card-header">
-                        <div class="d-flex justify-content-between align-items-center">
+                        <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
                             <h5 class="card-title mb-0">@vehicle.Make @vehicle.Model</h5>
-                            <div class="d-flex gap-2">
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="button" class="btn btn-sm btn-primary" @onclick="ShowAddLogDialog">
+                                    <i class="bi bi-plus-circle me-1"></i>Add log entry
+                                </button>
+                                <a href="/create-reminder?vehicleId=@VehicleId" class="btn btn-sm btn-info">
+                                    <i class="bi bi-bell-fill me-1"></i>Add reminder
+                                </a>
                                 <a href="/vehicle/@vehicle.Id/logs" class="btn btn-sm btn-outline-primary">
                                     <i class="bi bi-journal-text me-1"></i>Logs
                                 </a>
@@ -73,6 +79,134 @@
             </div>
         </div>
 
+        <div class="row g-4 mb-4">
+            <!-- Service status -->
+            <div class="col-12 col-lg-4">
+                <div class="card h-100">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">
+                            <i class="bi bi-speedometer2 me-2"></i>Service Status
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        @if (vehicle.SpeedometerType != SpeedometerType.None)
+                        {
+                            var latestReading = VehicleOverview.GetLatestReading(logEntries);
+                            <div class="mb-3">
+                                <div class="text-muted small">Latest reading</div>
+                                <div class="fs-5 fw-semibold">
+                                    @(latestReading.HasValue ? $"{latestReading:N0} {GetSpeedometerUnit(vehicle.SpeedometerType)}" : "No readings yet")
+                                </div>
+                            </div>
+                        }
+                        @{
+                            var lastService = VehicleOverview.GetLastService(logEntries);
+                        }
+                        <div>
+                            <div class="text-muted small">Last service</div>
+                            @if (lastService != null)
+                            {
+                                <div class="fw-semibold">@lastService.Date?.ToShortDateString()</div>
+                                <div>@lastService.Description</div>
+                            }
+                            else
+                            {
+                                <div>No service logged yet</div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Upcoming reminders -->
+            <div class="col-12 col-lg-4">
+                <div class="card h-100">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="card-title mb-0">
+                            <i class="bi bi-bell me-2"></i>Upcoming Reminders
+                        </h5>
+                        <a href="/vehicle/@vehicle.Id/reminders" class="small">View all</a>
+                    </div>
+                    <div class="card-body">
+                        @{
+                            var upcoming = VehicleOverview.GetUpcomingReminders(reminders);
+                        }
+                        @if (upcoming.Any())
+                        {
+                            <ul class="list-group list-group-flush">
+                                @foreach (var reminder in upcoming)
+                                {
+                                    <li class="list-group-item px-0">
+                                        <div class="d-flex justify-content-between align-items-start gap-2">
+                                            <div>
+                                                <div class="fw-semibold">@reminder.Description</div>
+                                                <small class="text-muted">
+                                                    Due @reminder.DueDate.ToShortDateString()
+                                                    @if (reminder.DueSpeedometerReading.HasValue && vehicle.SpeedometerType != SpeedometerType.None)
+                                                    {
+                                                        <text> or at @($"{reminder.DueSpeedometerReading:N0} {GetSpeedometerUnit(vehicle.SpeedometerType)}")</text>
+                                                    }
+                                                </small>
+                                            </div>
+                                            @if (VehicleOverview.IsOverdue(reminder, DateTime.Today))
+                                            {
+                                                <span class="badge bg-danger">Overdue</span>
+                                            }
+                                        </div>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        else
+                        {
+                            <div class="text-muted">No upcoming reminders</div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent log entries -->
+            <div class="col-12 col-lg-4">
+                <div class="card h-100">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="card-title mb-0">
+                            <i class="bi bi-journal-text me-2"></i>Recent Log Entries
+                        </h5>
+                        <a href="/vehicle/@vehicle.Id/logs" class="small">View all</a>
+                    </div>
+                    <div class="card-body">
+                        @{
+                            var recent = VehicleOverview.GetRecentEntries(logEntries);
+                        }
+                        @if (recent.Any())
+                        {
+                            <ul class="list-group list-group-flush">
+                                @foreach (var entry in recent)
+                                {
+                                    <li class="list-group-item px-0">
+                                        <div class="d-flex justify-content-between align-items-start gap-2">
+                                            <div>
+                                                <div class="fw-semibold">@entry.Description</div>
+                                                <small class="text-muted">
+                                                    @(entry.Date?.ToShortDateString() ?? "N/A")
+                                                    <span class="badge ms-1 @LogEntryTypes.GetBadgeClass(entry.Type)">@LogEntryTypes.GetLabel(entry.Type)</span>
+                                                </small>
+                                            </div>
+                                            <div class="text-nowrap">@FormatCurrency(entry.Cost)</div>
+                                        </div>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        else
+                        {
+                            <div class="text-muted">No log entries yet</div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- Cost summary -->
         @if (logEntries.Any())
         {
@@ -90,14 +224,13 @@
                                     <div class="text-muted small">Total Cost</div>
                                     <div class="fs-5 fw-semibold">@FormatCurrency(TotalCost)</div>
                                 </div>
-                                <div class="col-6 col-md-3">
-                                    <div class="text-muted small">Maintenance</div>
-                                    <div class="fs-5 fw-semibold text-success">@FormatCurrency(MaintenanceCost)</div>
-                                </div>
-                                <div class="col-6 col-md-3">
-                                    <div class="text-muted small">Repairs</div>
-                                    <div class="fs-5 fw-semibold text-warning">@FormatCurrency(RepairCost)</div>
-                                </div>
+                                @foreach (var typeCost in CostByType)
+                                {
+                                    <div class="col-6 col-md-3">
+                                        <div class="text-muted small">@typeCost.Label</div>
+                                        <div class="fs-5 fw-semibold">@FormatCurrency(typeCost.Amount)</div>
+                                    </div>
+                                }
                                 <div class="col-6 col-md-3">
                                     <div class="text-muted small">Log Entries</div>
                                     <div class="fs-5 fw-semibold">@logEntries.Count</div>
@@ -111,8 +244,10 @@
                                         <thead>
                                             <tr>
                                                 <th>Year</th>
-                                                <th>Maintenance</th>
-                                                <th>Repairs</th>
+                                                @foreach (var typeCost in CostByYear[0].Costs)
+                                                {
+                                                    <th>@typeCost.Label</th>
+                                                }
                                                 <th>Total</th>
                                             </tr>
                                         </thead>
@@ -121,8 +256,10 @@
                                             {
                                                 <tr>
                                                     <td>@row.Year</td>
-                                                    <td class="text-success">@FormatCurrency(row.Maintenance)</td>
-                                                    <td class="text-warning">@FormatCurrency(row.Repair)</td>
+                                                    @foreach (var typeCost in row.Costs)
+                                                    {
+                                                        <td>@FormatCurrency(typeCost.Amount)</td>
+                                                    }
                                                     <td class="fw-semibold">@FormatCurrency(row.Total)</td>
                                                 </tr>
                                             }
@@ -213,6 +350,16 @@
     }
 </div>
 
+@if (showDialog)
+{
+    <AddLogEntryDialog
+        @ref="dialogComponent"
+        LogEntry="null"
+        VehicleId="@VehicleId"
+        OnLogEntryAdded="HandleLogEntrySubmission"
+        OnClosed="HandleDialogClosed" />
+}
+
 @if (showSuccessMessage)
 {
     <div class="position-fixed top-0 end-0 p-3" style="z-index: 11">
@@ -234,14 +381,19 @@
     [Inject] private IVehicleService VehicleService { get; set; } = default!;
     [Inject] private IVehicleInfoCardService InfoCardService { get; set; } = default!;
     [Inject] private ILogEntryService LogEntryService { get; set; } = default!;
+    [Inject] private ILogAttachmentService AttachmentService { get; set; } = default!;
+    [Inject] private IReminderService ReminderService { get; set; } = default!;
     [Inject] private IUserSettingsService UserSettingsService { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
 
     private Vehicle? vehicle;
     private List<VehicleInfoCard> cards = new();
     private List<LogEntry> logEntries = new();
+    private List<Reminder> reminders = new();
     private VehicleInfoCard editModel = new();
     private bool isLoading = true;
+    private bool showDialog = false;
+    private AddLogEntryDialog? dialogComponent;
     private bool showSuccessMessage = false;
     private string successMessage = "";
     private string currencyCode = "USD";
@@ -256,21 +408,8 @@
     private bool IsEditing => editModel.Id > 0;
 
     private decimal TotalCost => logEntries.Sum(e => e.Cost);
-    private decimal MaintenanceCost => logEntries.Where(e => e.Type == "maintenance").Sum(e => e.Cost);
-    private decimal RepairCost => logEntries.Where(e => e.Type == "repair").Sum(e => e.Cost);
-
-    private record YearCostRow(int Year, decimal Maintenance, decimal Repair, decimal Total);
-
-    private List<YearCostRow> CostByYear => logEntries
-        .Where(e => e.Date.HasValue)
-        .GroupBy(e => e.Date!.Value.Year)
-        .OrderByDescending(g => g.Key)
-        .Select(g => new YearCostRow(
-            g.Key,
-            g.Where(e => e.Type == "maintenance").Sum(e => e.Cost),
-            g.Where(e => e.Type == "repair").Sum(e => e.Cost),
-            g.Sum(e => e.Cost)))
-        .ToList();
+    private IReadOnlyList<TypeCost> CostByType => LogEntryTypes.GetCostByType(logEntries);
+    private IReadOnlyList<YearTypeCosts> CostByYear => LogEntryTypes.GetCostByYear(logEntries);
 
     protected override async Task OnInitializedAsync()
     {
@@ -279,6 +418,7 @@
         {
             cards = await InfoCardService.GetByVehicleIdAsync(VehicleId);
             logEntries = await LogEntryService.GetByVehicleIdAsync(VehicleId);
+            reminders = await ReminderService.GetRemindersForVehicleAsync(VehicleId);
         }
         currencyCode = await UserSettingsService.GetCurrencyCodeAsync();
         isLoading = false;
@@ -289,6 +429,36 @@
         if (!CurrencyCultureMap.TryGetValue(currencyCode, out var cultureName))
             cultureName = "en-US";
         return amount.ToString("C", CultureInfo.GetCultureInfo(cultureName));
+    }
+
+    private async Task ShowAddLogDialog()
+    {
+        showDialog = true;
+        StateHasChanged();
+        await Task.Yield();
+        if (dialogComponent != null)
+        {
+            await dialogComponent.ShowModal();
+        }
+    }
+
+    private async Task HandleLogEntrySubmission(LogEntrySubmission submission)
+    {
+        var entry = submission.Entry;
+        await LogEntryService.AddAsync(entry);
+
+        foreach (var file in submission.NewFiles)
+            await AttachmentService.SaveAsync(entry.Id, file);
+
+        logEntries = await LogEntryService.GetByVehicleIdAsync(VehicleId);
+        successMessage = "Log entry created successfully!";
+        await ShowSuccessAsync();
+    }
+
+    private void HandleDialogClosed()
+    {
+        showDialog = false;
+        StateHasChanged();
     }
 
     private string IdentifierValue()
@@ -367,4 +537,7 @@
         SpeedometerType.None => "None",
         _ => "Unknown"
     };
+
+    private static string GetSpeedometerUnit(SpeedometerType speedometerType) =>
+        speedometerType == SpeedometerType.KM ? "km" : "h";
 }

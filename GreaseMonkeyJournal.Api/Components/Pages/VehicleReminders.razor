@@ -57,8 +57,8 @@
                                                     }
                                                 </td>
                                                 <td>
-                                                    <span class="badge @(reminder.Type == "repair" ? "bg-warning" : "bg-success")">
-                                                        @reminder.Type
+                                                    <span class="badge @LogEntryTypes.GetBadgeClass(reminder.Type)">
+                                                        @LogEntryTypes.GetLabel(reminder.Type)
                                                     </span>
                                                 </td>
                                                 <td>@reminder.DueDate.ToShortDateString()</td>
@@ -126,8 +126,10 @@
                                     <label for="type" class="form-label">Type *</label>
                                     <select id="type" class="form-select" @bind="newType" required>
                                         <option value="">Select type...</option>
-                                        <option value="repair">Repair</option>
-                                        <option value="maintenance">Maintenance</option>
+                                        @foreach (var type in LogEntryTypes.All)
+                                        {
+                                            <option value="@type.Value">@type.Label</option>
+                                        }
                                     </select>
                                 </div>
                                 <div class="col-md-3">
