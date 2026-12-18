@@ -1,4 +1,5 @@
 using System.Globalization;
+using GreaseMonkeyJournal.Api.Components.Models;
 
 namespace GreaseMonkeyJournal.Api.Components.Services;
 
@@ -21,17 +22,9 @@ public class DisplayFormatter
         [IsoFormat] = ("MM-dd", "yyyy-MM-dd")
     };
 
-    private static readonly Dictionary<string, string> CurrencyCultureMap = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["USD"] = "en-US",
-        ["EUR"] = "de-DE",
-        ["GBP"] = "en-GB",
-        ["SEK"] = "sv-SE"
-    };
-
     private readonly bool _isIso;
     private readonly CultureInfo _culture;
-    private readonly CultureInfo _currencyCulture;
+    private readonly string _currencyCode;
     private readonly (string CurrentYear, string OtherYear) _compactPattern;
     private readonly int _currentYear;
 
@@ -39,12 +32,12 @@ public class DisplayFormatter
     {
         if (string.IsNullOrWhiteSpace(dateFormat) || !CompactPatterns.ContainsKey(dateFormat))
             dateFormat = DefaultDateFormat;
-        if (string.IsNullOrWhiteSpace(currencyCode) || !CurrencyCultureMap.ContainsKey(currencyCode))
+        if (string.IsNullOrWhiteSpace(currencyCode))
             currencyCode = DefaultCurrencyCode;
 
         _isIso = string.Equals(dateFormat, IsoFormat, StringComparison.OrdinalIgnoreCase);
         _culture = _isIso ? CultureInfo.InvariantCulture : CultureInfo.GetCultureInfo(dateFormat);
-        _currencyCulture = CultureInfo.GetCultureInfo(CurrencyCultureMap[currencyCode]);
+        _currencyCode = currencyCode;
         _compactPattern = CompactPatterns[dateFormat];
         _currentYear = (today ?? System.DateTime.Today).Year;
     }
@@ -83,6 +76,7 @@ public class DisplayFormatter
 
     public string Currency(decimal amount)
     {
-        return amount.ToString("C", _currencyCulture);
+        // CurrencyFormat holds the only currency-to-culture map and falls back to en-US for unknown codes.
+        return CurrencyFormat.Format(amount, _currencyCode);
     }
 }

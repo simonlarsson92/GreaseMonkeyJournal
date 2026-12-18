@@ -14,6 +14,8 @@ Server on .NET 10, MariaDB via EF Core (Pomelo), deployed with Docker.
   `Components/Models`, EF migrations in `Migrations/`, CSS in `wwwroot/css/site.css`.
 - `GreaseMonkeyJournal.Tests/` — xUnit tests: services (EF in-memory) and
   components (bUnit). New behaviour gets tests here.
+- `GreaseMonkeyJournal.E2ETests/` — Playwright (Chromium) end-to-end tests that
+  drive the real app in a browser. Opt-in; see "E2E tests" below.
 
 Conventions: pages call services through interfaces registered in
 `Extensions/ServiceCollectionExtensions.cs`; no DbContext in pages. Schema
@@ -21,6 +23,11 @@ changes need an EF migration (`cd GreaseMonkeyJournal.Api && dotnet ef migration
 migrations run automatically on startup.
 Display dates, numbers and currency go through `DisplayFormatter` (obtained via
 `IUserSettingsService.GetDisplayFormatterAsync()`), not inline `ToString`.
+
+- Theming: light theme values live in `:root` of `wwwroot/css/site.css`, dark
+  values in `[data-bs-theme="dark"]`; light-only rule overrides are prefixed with
+  `[data-bs-theme="light"]`. New colour pairs must meet WCAG AA (4.5:1 for text);
+  `LightThemeContrastTests` checks this.
 
 ## Set up a fresh checkout
 
@@ -41,6 +48,23 @@ dotnet test GreaseMonkeyJournal.sln --no-build --configuration Release --verbosi
 ```
 
 Tests need no database.
+
+### E2E tests
+
+The Playwright tests in `GreaseMonkeyJournal.E2ETests/` are skipped unless
+`RUN_E2E_TESTS=1` is set, so the commands above report them as skipped. They
+host the app on Kestrel with an EF in-memory database: no MariaDB or connection
+string is needed. Install Chromium once after a Release build (needs PowerShell
+`pwsh`; `--with-deps` installs the system libraries and needs root), then run them:
+
+```bash
+pwsh GreaseMonkeyJournal.E2ETests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
+RUN_E2E_TESTS=1 dotnet test GreaseMonkeyJournal.E2ETests --configuration Release
+```
+
+A failing test writes a Playwright trace zip and a screenshot to
+`GreaseMonkeyJournal.E2ETests/bin/Release/net10.0/playwright-artifacts/`
+(open a trace at https://trace.playwright.dev). CI runs them in the `e2e` job.
 
 ## Dev server on a given port
 

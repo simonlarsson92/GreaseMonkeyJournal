@@ -1,0 +1,48 @@
+@using GreaseMonkeyJournal.Api.Components.Models
+@using System.Globalization
+
+<div class="spending-chart">
+    <div class="spending-chart-bars">
+        @foreach (var bar in Bars)
+        {
+            <div class="spending-chart-bar">
+                <div class="spending-chart-amount">@FormatAmount(bar.Total)</div>
+                <div class="spending-chart-track">
+                    <div class="spending-chart-stack" style="height: @HeightPercent(bar.Total)%">
+                        @foreach (var segment in bar.Segments)
+                        {
+                            <div class="spending-chart-segment @LogEntryTypes.GetBadgeClass(segment.Type)"
+                                 style="flex-grow: @segment.Amount.ToString(CultureInfo.InvariantCulture)"
+                                 title="@($"{segment.Label}: {FormatAmount(segment.Amount)}")"></div>
+                        }
+                    </div>
+                </div>
+                <div class="spending-chart-label">@bar.Label</div>
+            </div>
+        }
+    </div>
+    @if (LegendTypes.Any())
+    {
+        <div class="spending-chart-legend">
+            @foreach (var type in LegendTypes)
+            {
+                <span class="spending-chart-legend-item">
+                    <span class="spending-chart-swatch @LogEntryTypes.GetBadgeClass(type.Value)"></span>@type.Label
+                </span>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public IReadOnlyList<ChartBar> Bars { get; set; } = Array.Empty<ChartBar>();
+    [Parameter] public Func<decimal, string> FormatAmount { get; set; } = default!;
+
+    private decimal MaxTotal => Bars.Count == 0 ? 0 : Bars.Max(b => b.Total);
+
+    private IEnumerable<LogEntryTypeOption> LegendTypes =>
+        LogEntryTypes.All.Where(t => Bars.Any(b => b.Segments.Any(s => s.Type == t.Value)));
+
+    private string HeightPercent(decimal total) =>
+        (MaxTotal > 0 ? Math.Round(total / MaxTotal * 100, 2) : 0).ToString("0.##", CultureInfo.InvariantCulture);
+}
