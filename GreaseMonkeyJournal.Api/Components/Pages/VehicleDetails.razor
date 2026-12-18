@@ -352,9 +352,25 @@
                                     <label for="cardDetails" class="form-label">Details</label>
                                     <textarea class="form-control" id="cardDetails" rows="3" maxlength="2000" @bind="editModel.Details"></textarea>
                                 </div>
+                                @if (!string.IsNullOrEmpty(cardError))
+                                {
+                                    <div class="col-12">
+                                        <div class="alert alert-danger py-2 mb-0">
+                                            <i class="bi bi-exclamation-triangle me-2"></i>@cardError
+                                        </div>
+                                    </div>
+                                }
                                 <div class="col-12 d-flex gap-2">
-                                    <button type="submit" class="btn btn-primary">
-                                        <i class="bi @(IsEditing ? "bi-check-circle" : "bi-plus-circle") me-2"></i>@(IsEditing ? "Save Changes" : "Add Card")
+                                    <button type="submit" class="btn btn-primary" disabled="@isSavingCard">
+                                        @if (isSavingCard)
+                                        {
+                                            <span class="spinner-border spinner-border-sm me-2"></span>
+                                        }
+                                        else
+                                        {
+                                            <i class="bi @(IsEditing ? "bi-check-circle" : "bi-plus-circle") me-2"></i>
+                                        }
+                                        @(IsEditing ? "Save Changes" : "Add Card")
                                     </button>
                                     @if (IsEditing)
                                     {
@@ -416,6 +432,8 @@
     private AddLogEntryDialog? dialogComponent;
     private bool showSuccessMessage = false;
     private string successMessage = "";
+    private bool isSavingCard;
+    private string cardError = string.Empty;
     private string currencyCode = "USD";
     private bool showMonthChart = false;
 
@@ -495,24 +513,39 @@
 
     private async Task SaveCardAsync()
     {
+        cardError = string.Empty;
         if (string.IsNullOrWhiteSpace(editModel.Title))
             return;
 
         editModel.VehicleId = VehicleId;
 
-        if (editModel.Id > 0)
+        isSavingCard = true;
+        try
         {
-            await InfoCardService.UpdateAsync(editModel);
-            successMessage = "Information card updated successfully!";
+            if (editModel.Id > 0)
+            {
+                await InfoCardService.UpdateAsync(editModel);
+                successMessage = "Information card updated successfully!";
+            }
+            else
+            {
+                await InfoCardService.AddAsync(editModel);
+                successMessage = "Information card added successfully!";
+            }
+
+            editModel = new VehicleInfoCard();
+            cards = await InfoCardService.GetByVehicleIdAsync(VehicleId);
         }
-        else
+        catch (Exception ex)
         {
-            await InfoCardService.AddAsync(editModel);
-            successMessage = "Information card added successfully!";
+            cardError = $"Could not save information card: {ex.Message}";
+            return;
+        }
+        finally
+        {
+            isSavingCard = false;
         }
 
-        editModel = new VehicleInfoCard();
-        cards = await InfoCardService.GetByVehicleIdAsync(VehicleId);
         await ShowSuccessAsync();
     }
 

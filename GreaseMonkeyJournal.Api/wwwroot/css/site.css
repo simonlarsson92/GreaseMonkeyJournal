@@ -9,10 +9,11 @@
     /* Brand & Core Colors */
     --primary-color: #2F5233;
     --secondary-color: #2F5233;
-    --success-color: #3C8C57;
-    --warning-color: #4a4949;
-    --danger-color: #4B6B47;
-    --info-color: #3C8C57;
+    --success-color: #2E6B43;
+    --warning-color: #E09A2B;
+    --warning-gradient-end: #D9822B;
+    --danger-color: #A63D2A;
+    --info-color: #2F6B4F;
     /* Semantic / Neutral Palette */
     --light-color: #F4E9D8;
     --dark-color: #2F1D12;
@@ -30,6 +31,8 @@
     --heading-color: #000000;
     /* Effects */
     --card-shadow: rgba(107, 66, 38, 0.15);
+    --navbar-focus-ring: rgba(107, 66, 38, 0.35);
+    --theme-toggle-hover-bg: rgba(107, 66, 38, 0.12);
     /* Layout */
     --sidebar-width: 240px;
     /* Sidebar link state backgrounds */
@@ -45,6 +48,7 @@
     --secondary-color: #6B4226;
     --success-color: #2b1a12;
     --warning-color: #E2B84C;
+    --warning-gradient-end: #f39c12;
     --danger-color: #CC6B3E;
     --info-color: #57B176;
 
@@ -61,11 +65,21 @@
     --navbar-bg: #2B1A12;
     --card-bg: #2C2C2C;
     --card-shadow: rgba(0, 0, 0, 0.4);
+    --navbar-focus-ring: rgba(244, 233, 216, 0.25);
+    --theme-toggle-hover-bg: rgba(244, 233, 216, 0.1);
     --heading-color: #F4E9D8;
 
     /* Dark mode specific hover/active backgrounds with slightly higher opacity for contrast */
     --sidebar-link-hover-bg: linear-gradient(135deg, rgba(226, 184, 76, 0.18), rgba(204, 107, 62, 0.18));
     --sidebar-link-active-bg: linear-gradient(135deg, rgba(226, 184, 76, 0.30), rgba(204, 107, 62, 0.24));
+}
+
+/* -------------------------------------------------------------
+   Light Theme Only Variables
+   ------------------------------------------------------------- */
+[data-bs-theme="light"] {
+    /* Amber dark enough for text on white, sidebar and navbar backgrounds */
+    --warning-text-color: #6E4300;
 }
 
 /* =============================================================
@@ -146,7 +160,7 @@ h1, h2, h3, h4, h5, h6, .navbar-brand {
 }
 
 .navbar-toggler:focus {
-    box-shadow: 0 0 0 0.25rem rgba(244, 233, 216, 0.25);
+    box-shadow: 0 0 0 0.25rem var(--navbar-focus-ring);
 }
 
 .theme-toggle {
@@ -160,7 +174,7 @@ h1, h2, h3, h4, h5, h6, .navbar-brand {
 }
 
 .theme-toggle:hover {
-    background-color: rgba(244, 233, 216, 0.1);
+    background-color: var(--theme-toggle-hover-bg);
     color: var(--warning-color);
 }
 
@@ -321,7 +335,7 @@ h1, h2, h3, h4, h5, h6, .navbar-brand {
 }
 
 /* Card variants */
-.card.reminder-card .card-header { background: linear-gradient(135deg, var(--warning-color), #f39c12); }
+.card.reminder-card .card-header { background: linear-gradient(135deg, var(--warning-color), var(--warning-gradient-end)); }
 .card.log-card .card-header { background: linear-gradient(135deg, var(--primary-color), var(--info-color)); }
 .card.vehicle-card .card-header { background: linear-gradient(135deg, var(--secondary-color), var(--danger-color)); }
 
@@ -486,6 +500,7 @@ h1, h2, h3, h4, h5, h6, .navbar-brand {
 .modal-content { background-color: var(--card-bg); border: 1px solid var(--bs-border-color); color: var(--bs-body-color); }
 .modal-header { background-color: var(--bs-tertiary-bg); border-bottom: 1px solid var(--bs-border-color); }
 .modal-footer { background-color: var(--bs-tertiary-bg); border-top: 1px solid var(--bs-border-color); }
+.attachment-thumb { width: 48px; height: 48px; object-fit: cover; flex-shrink: 0; border-radius: 0.25rem; }
 
 /* =============================================================
    SPINNER
@@ -531,6 +546,54 @@ h1, h2, h3, h4, h5, h6, .navbar-brand {
 .text-primary { color: var(--primary-color) !important; }
 .bg-primary { background-color: var(--primary-color) !important; }
 .border-primary { border-color: var(--primary-color) !important; }
+
+/* =============================================================
+   LIGHT THEME OVERRIDES (WCAG AA contrast)
+   ============================================================= */
+[data-bs-theme="light"] .theme-toggle:hover,
+[data-bs-theme="light"] .theme-toggle:hover i { color: var(--warning-text-color); }
+
+[data-bs-theme="light"] .sidebar .nav-link:hover,
+[data-bs-theme="light"] .sidebar .nav-link.active { color: var(--warning-text-color); }
+
+[data-bs-theme="light"] .card.reminder-card .card-header { color: var(--dark-color); }
+[data-bs-theme="light"] .card-header.bg-warning { color: var(--dark-color); background-image: none; }
+
+[data-bs-theme="light"] .alert-warning { color: var(--warning-text-color); }
+[data-bs-theme="light"] .text-warning { color: var(--warning-text-color) !important; }
+
+[data-bs-theme="light"] .btn-outline-success {
+    --bs-btn-color: var(--success-color);
+    --bs-btn-border-color: var(--success-color);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: var(--success-color);
+    --bs-btn-hover-border-color: var(--success-color);
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: var(--success-color);
+    --bs-btn-active-border-color: var(--success-color);
+}
+
+[data-bs-theme="light"] .btn-outline-info {
+    --bs-btn-color: var(--info-color);
+    --bs-btn-border-color: var(--info-color);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: var(--info-color);
+    --bs-btn-hover-border-color: var(--info-color);
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: var(--info-color);
+    --bs-btn-active-border-color: var(--info-color);
+}
+
+[data-bs-theme="light"] .btn-outline-warning {
+    --bs-btn-color: var(--warning-text-color);
+    --bs-btn-border-color: var(--warning-color);
+    --bs-btn-hover-color: var(--dark-color);
+    --bs-btn-hover-bg: var(--warning-color);
+    --bs-btn-hover-border-color: var(--warning-color);
+    --bs-btn-active-color: var(--dark-color);
+    --bs-btn-active-bg: var(--warning-color);
+    --bs-btn-active-border-color: var(--warning-color);
+}
 
 /* =============================================================
    ANIMATIONS & EFFECTS

@@ -1,7 +1,7 @@
 using Bunit;
 using GreaseMonkeyJournal.Api.Components.Models;
-using GreaseMonkeyJournal.Components.Pages;
 using GreaseMonkeyJournal.Api.Components.Services;
+using GreaseMonkeyJournal.Components.Pages;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 
@@ -24,6 +24,12 @@ public class HomeTests : BunitContext
         Services.AddSingleton(logs.Object);
         Services.AddSingleton(reminders.Object);
         Services.AddSingleton(settings.Object);
+    }
+
+    private IRenderedComponent<Home> RenderWithVehicle(Vehicle vehicle)
+    {
+        RegisterServices(new List<Vehicle> { vehicle }, new List<LogEntry>());
+        return Render<Home>();
     }
 
     private static List<Vehicle> TwoVehicles() => new()
@@ -75,5 +81,24 @@ public class HomeTests : BunitContext
         Assert.Contains("Welcome to Grease Monkey Journal", cut.Markup);
         Assert.DoesNotContain("Last 12 months", cut.Markup);
         Assert.Empty(cut.FindAll(".spending-chart"));
+    }
+
+    [Fact]
+    public void SerialNumberVehicle_ShowsSerialNumberLine()
+    {
+        var cut = RenderWithVehicle(new Vehicle { Id = 1, Year = 2019, Make = "Husqvarna", Model = "TS 138", VehicleType = VehicleType.Lawnmower, SerialNumber = "SN-12345" });
+
+        var line = cut.Find(".list-group-item-action small.text-muted").TextContent;
+        Assert.Equal("S/N SN-12345", line);
+        Assert.Contains("SN-12345", cut.Markup);
+        Assert.DoesNotContain("()", cut.Markup);
+    }
+
+    [Fact]
+    public void RegistrationVehicle_ShowsRegistrationLine()
+    {
+        var cut = RenderWithVehicle(new Vehicle { Id = 2, Year = 2020, Make = "Toyota", Model = "Corolla", VehicleType = VehicleType.Car, Registration = "ABC123" });
+
+        Assert.Equal("ABC123", cut.Find(".list-group-item-action small.text-muted").TextContent);
     }
 }
