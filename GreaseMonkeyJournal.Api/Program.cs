@@ -112,6 +112,14 @@ try
         await backupService.WriteBackupAsync(response.Body, httpContext.RequestAborted);
     });
 
+    // CSV export of maintenance logs (one vehicle, or all vehicles when vehicleId is omitted)
+    app.MapGet("/api/logs/export", async (int? vehicleId, ILogExportService exportService) =>
+    {
+        var export = await exportService.ExportAsync(vehicleId);
+        if (export == null) return Results.NotFound();
+        return Results.File(export.Content, export.ContentType, export.FileName);
+    });
+
     app.MapStaticAssets();
     app.MapRazorComponents<App>()
         .AddInteractiveServerRenderMode();
