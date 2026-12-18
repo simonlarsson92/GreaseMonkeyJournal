@@ -3,6 +3,9 @@ using GreaseMonkeyJournal.Api.Components.Models;
 using GreaseMonkeyJournal.Api.Components.Services;
 using GreaseMonkeyJournal.Api.Extensions;
 using GreaseMonkeyJournal.Components;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 using Serilog.Exceptions;
@@ -49,6 +52,34 @@ try
             ServerVersion.Create(new Version(11, 0, 0), Pomelo.EntityFrameworkCore.MySql.Infrastructure.ServerType.MariaDb)
         ));
 
+    // Single-user login with ASP.NET Core Identity, stored in the application database
+    builder.Services.AddCascadingAuthenticationState();
+    builder.Services.AddAuthentication(options =>
+        {
+            options.DefaultScheme = IdentityConstants.ApplicationScheme;
+            options.DefaultSignInScheme = IdentityConstants.ExternalScheme;
+        })
+        .AddIdentityCookies();
+    builder.Services.AddIdentityCore<IdentityUser>(options => options.SignIn.RequireConfirmedAccount = false)
+        .AddEntityFrameworkStores<VehicleLogDbContext>()
+        .AddSignInManager();
+    builder.Services.ConfigureApplicationCookie(options => options.LoginPath = "/account/login");
+
+    // Every endpoint requires a signed-in user unless it explicitly allows anonymous access
+    builder.Services.AddAuthorization(options =>
+        options.FallbackPolicy = new AuthorizationPolicyBuilder()
+            .RequireAuthenticatedUser()
+            .Build());
+
+    // Persist data protection keys when a path is configured (Docker volume), so logins survive restarts
+    var dataProtectionKeysPath = builder.Configuration["DataProtection:KeysPath"];
+    if (!string.IsNullOrEmpty(dataProtectionKeysPath))
+    {
+        builder.Services.AddDataProtection()
+            .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeysPath))
+            .SetApplicationName("GreaseMonkeyJournal");
+    }
+
     // Add Blazor components
     builder.Services.AddRazorComponents()
         .AddInteractiveServerComponents();
@@ -84,7 +115,7 @@ try
     }
 
     // Add health check endpoint
-    app.MapHealthChecks("/health");
+    app.MapHealthChecks("/health").AllowAnonymous();
 
     // Only use HTTPS redirection in development
     if (app.Environment.IsDevelopment())
@@ -92,9 +123,12 @@ try
         app.UseHttpsRedirection();
     }
 
+    app.UseAuthentication();
+    app.UseAuthorization();
+
     app.UseAntiforgery();
 
-    // File download endpoint for log attachments
+    // File download endpoint for log attachments (requires a signed-in user via the fallback policy)
     app.MapGet("/api/attachments/{id:int}", async (int id, ILogAttachmentService attachmentService) =>
     {
         var download = await attachmentService.GetFileAsync(id);
@@ -102,43 +136,53 @@ try
         return Results.File(download.Content, download.ContentType, download.FileName);
     });
 
-    app.MapStaticAssets();
+    // Sign out; a POST with an antiforgery token (bound through the form) is required
+    app.MapPost("/account/logout", async (IFormCollection form, SignInManager<IdentityUser> signInManager) =>
+    {
+        await signInManager.SignOutAsync();
+        return Results.LocalRedirect("/account/login");
+    }).RequireAuthorization();
+
+    app.MapStaticAssets().AllowAnonymous();
     app.MapRazorComponents<App>()
         .AddInteractiveServerRenderMode();
 
-    // Run database migrations on startup with retry logic
+    // Run database migrations on startup with retry logic (skipped for non-relational test databases)
     using (var scope = app.Services.CreateScope())
     {
         var context = scope.ServiceProvider.GetRequiredService<VehicleLogDbContext>();
         var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
         
-        // Retry logic for database connection
-        var maxRetries = 10;
-        var delay = TimeSpan.FromSeconds(5);
-        
-        logger.LogInformation("Starting database migration with {MaxRetries} retries", maxRetries);
-        
-        for (int i = 0; i < maxRetries; i++)
+        if (context.Database.IsRelational())
         {
-            try
+            // Retry logic for database connection
+            var maxRetries = 10;
+            var delay = TimeSpan.FromSeconds(5);
+        
+            logger.LogInformation("Starting database migration with {MaxRetries} retries", maxRetries);
+        
+            for (int i = 0; i < maxRetries; i++)
             {
-                await context.Database.CanConnectAsync();
-                logger.LogInformation("Database connection established successfully");
+                try
+                {
+                    await context.Database.CanConnectAsync();
+                    logger.LogInformation("Database connection established successfully");
                 
-                await context.Database.MigrateAsync();
-                logger.LogInformation("Database migrations applied successfully");
-                break;
-            }
-            catch (Exception ex) when (i < maxRetries - 1)
-            {
-                logger.LogWarning(ex, "Database connection attempt {Attempt} of {MaxRetries} failed. Retrying in {DelaySeconds} seconds", 
-                    i + 1, maxRetries, delay.TotalSeconds);
-                await Task.Delay(delay);
-            }
-            catch (Exception ex) when (i == maxRetries - 1)
-            {
-                logger.LogCritical(ex, "Failed to connect to database after {MaxRetries} attempts. Application cannot start", maxRetries);
-                throw;
+                    await context.Database.MigrateAsync();
+                    logger.LogInformation("Database migrations applied successfully");
+                    break;
+                }
+                catch (Exception ex) when (i < maxRetries - 1)
+                {
+                    logger.LogWarning(ex, "Database connection attempt {Attempt} of {MaxRetries} failed. Retrying in {DelaySeconds} seconds", 
+                        i + 1, maxRetries, delay.TotalSeconds);
+                    await Task.Delay(delay);
+                }
+                catch (Exception ex) when (i == maxRetries - 1)
+                {
+                    logger.LogCritical(ex, "Failed to connect to database after {MaxRetries} attempts. Application cannot start", maxRetries);
+                    throw;
+                }
             }
         }
     }
@@ -155,3 +199,5 @@ finally
 {
     Log.CloseAndFlush();
 }
+
+public partial class Program { }

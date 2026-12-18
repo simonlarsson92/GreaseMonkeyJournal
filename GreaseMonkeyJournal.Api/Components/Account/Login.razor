@@ -1,0 +1,105 @@
+@page "/account/login"
+@attribute [AllowAnonymous]
+@attribute [ExcludeFromInteractiveRouting]
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Identity
+@inject SignInManager<IdentityUser> SignInManager
+@inject IAccountSetupService AccountSetupService
+@inject NavigationManager NavigationManager
+
+<PageTitle>Log in</PageTitle>
+
+<div class="container-fluid">
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-8 col-lg-5">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">Log in</h5>
+                </div>
+                <div class="card-body">
+                    @if (!string.IsNullOrEmpty(errorMessage))
+                    {
+                        <div class="alert alert-danger" role="alert">@errorMessage</div>
+                    }
+                    <EditForm Model="Input" method="post" OnValidSubmit="LoginUserAsync" FormName="login">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary class="text-danger" />
+
+                        <div class="mb-3">
+                            <label for="email" class="form-label">Email</label>
+                            <InputText id="email" type="email" class="form-control" autocomplete="username" @bind-Value="Input.Email" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="password" class="form-label">Password</label>
+                            <InputText id="password" type="password" class="form-control" autocomplete="current-password" @bind-Value="Input.Password" />
+                        </div>
+
+                        <div class="form-check mb-3">
+                            <InputCheckbox id="rememberMe" class="form-check-input" @bind-Value="Input.RememberMe" />
+                            <label for="rememberMe" class="form-check-label">Remember me</label>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="bi bi-box-arrow-in-right me-2"></i>Log in
+                        </button>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private string? errorMessage;
+
+    [SupplyParameterFromForm]
+    private InputModel Input { get; set; } = new();
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        // A fresh install has no account yet: send every visitor to first-run setup
+        if (await AccountSetupService.IsSetupRequiredAsync())
+        {
+            NavigationManager.NavigateTo("account/setup");
+        }
+    }
+
+    private async Task LoginUserAsync()
+    {
+        var result = await SignInManager.PasswordSignInAsync(Input.Email, Input.Password, Input.RememberMe, lockoutOnFailure: true);
+        if (result.Succeeded)
+        {
+            NavigationManager.NavigateTo(IsLocalUrl(ReturnUrl) ? ReturnUrl! : "/");
+        }
+        else if (result.IsLockedOut)
+        {
+            errorMessage = "This account is locked out after too many failed attempts. Try again later.";
+        }
+        else
+        {
+            errorMessage = "Invalid email or password.";
+        }
+    }
+
+    // Only redirect to paths on this site, never to another host ("//host" or "/\host")
+    private static bool IsLocalUrl(string? url) =>
+        !string.IsNullOrEmpty(url) && url[0] == '/' &&
+        (url.Length == 1 || (url[1] != '/' && url[1] != '\\'));
+
+    private sealed class InputModel
+    {
+        [Required]
+        [EmailAddress]
+        public string Email { get; set; } = "";
+
+        [Required]
+        [DataType(DataType.Password)]
+        public string Password { get; set; } = "";
+
+        public bool RememberMe { get; set; }
+    }
+}
