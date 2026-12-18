@@ -193,6 +193,7 @@
     [Inject] private IVehicleService VehicleService { get; set; } = default!;
     [Inject] private IJSRuntime JSRuntime { get; set; } = default!;
 
+    [Parameter]
     [SupplyParameterFromQuery(Name = "status")]
     public string? Status { get; set; }
 
