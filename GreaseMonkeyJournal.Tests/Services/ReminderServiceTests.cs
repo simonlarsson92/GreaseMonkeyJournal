@@ -259,6 +259,26 @@ public class ReminderServiceTests
     }
 
     [Fact]
+    public async Task GetAllRemindersWithVehicleAsync_ExcludesRemindersOfArchivedVehicles()
+    {
+        // Arrange
+        using var context = GetDbContext();
+        context.Vehicles.Add(new Vehicle { Id = 2, Make = "Honda", Model = "Civic", Year = 2019, Registration = "DEF456", IsArchived = true });
+        context.Reminders.Add(new Reminder { Id = 3, VehicleId = 2, Description = "Sold car service", DueDate = DateTime.UtcNow.AddDays(10), Type = "Maintenance" });
+        context.SaveChanges();
+        var mockLogEntryService = new Mock<ILogEntryService>();
+        var mockLogger = new Mock<ILogger<ReminderService>>();
+        IReminderService service = new ReminderService(context, mockLogEntryService.Object, mockLogger.Object);
+
+        // Act
+        var result = await service.GetAllRemindersWithVehicleAsync();
+
+        // Assert
+        Assert.Equal(2, result.Count);
+        Assert.DoesNotContain(result, r => r.VehicleId == 2);
+    }
+
+    [Fact]
     public async Task AddReminderAsync_WithNullReminder_ThrowsArgumentNullException()
     {
         // Arrange

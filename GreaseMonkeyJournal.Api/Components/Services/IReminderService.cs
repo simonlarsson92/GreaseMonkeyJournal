@@ -316,12 +316,15 @@ public interface IReminderService
     Task CompleteReminderAsync(int reminderId, string logDescription, DateTime logDate, bool recreate, DateTime? newDueDate = null);
 
     /// <summary>
-    /// Retrieves all reminders from the database with associated vehicle information for comprehensive reporting and management.
+    /// Retrieves all reminders of active (non-archived) vehicles with associated vehicle information
+    /// for the dashboard, the all-reminders page and reminder emails.
     /// </summary>
     /// <returns>
     /// A task that represents the asynchronous operation. The task result contains a list of all
-    /// <see cref="Reminder"/> entities with their associated <see cref="Vehicle"/> navigation properties
-    /// populated. Returns an empty list if no reminders are found in the database.
+    /// <see cref="Reminder"/> entities whose vehicle is not archived, with their associated
+    /// <see cref="Vehicle"/> navigation properties populated. Reminders of vehicles where
+    /// <see cref="Vehicle.IsArchived"/> is true are excluded; use <see cref="GetRemindersForVehicleAsync"/>
+    /// to list an archived vehicle's reminders. Returns an empty list if no reminders are found.
     /// </returns>
     /// <exception cref="InvalidOperationException">
     /// Thrown when the database context is not properly initialized, when there are database

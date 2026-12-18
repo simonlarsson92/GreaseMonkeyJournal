@@ -426,6 +426,7 @@ namespace GreaseMonkeyJournal.Api.Components.Services
         /// This implementation uses Entity Framework's Include method to eagerly load the Vehicle
         /// navigation property, providing complete information for each reminder. This is particularly
         /// useful for administrative dashboards, reporting, and cross-vehicle maintenance planning.
+        /// Reminders belonging to archived vehicles are filtered out in the query.
         /// 
         /// The query executes asynchronously using ToListAsync to avoid blocking the calling thread.
         /// For applications with large amounts of reminder data, consider implementing pagination
@@ -439,7 +440,10 @@ namespace GreaseMonkeyJournal.Api.Components.Services
         {
             try
             {
-                return await _context.Reminders.Include(r => r.Vehicle).ToListAsync();
+                return await _context.Reminders
+                    .Include(r => r.Vehicle)
+                    .Where(r => r.Vehicle == null || !r.Vehicle.IsArchived)
+                    .ToListAsync();
             }
             catch (Exception ex) when (!(ex is ArgumentNullException))
             {
