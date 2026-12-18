@@ -446,6 +446,7 @@ h1, h2, h3, h4, h5, h6, .navbar-brand {
 .badge.bg-success { background-color: var(--success-color) !important; }
 .badge.bg-warning { background-color: var(--warning-color) !important; color: var(--dark-color) !important; }
 .badge.bg-danger { background-color: var(--danger-color) !important; }
+.badge.bg-info { color: var(--dark-color) !important; }
 
 /* =============================================================
    JUMBOTRON
