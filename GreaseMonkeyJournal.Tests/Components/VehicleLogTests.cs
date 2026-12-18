@@ -14,6 +14,7 @@ public class VehicleLogTests : BunitContext
     private static readonly Vehicle Tractor = new() { Id = 2, Make = "John", Model = "Deere", Registration = "TRK999" };
 
     private readonly Mock<ILogEntryService> _logEntryService = new();
+    private readonly Mock<ILogAttachmentService> _attachmentService = new();
     private readonly Mock<IVehicleService> _vehicleService = new();
 
     public VehicleLogTests()
@@ -23,7 +24,7 @@ public class VehicleLogTests : BunitContext
         _vehicleService.Setup(s => s.GetAllAsync()).ReturnsAsync(new List<Vehicle> { Car, Tractor });
 
         Services.AddSingleton(_logEntryService.Object);
-        Services.AddSingleton(new Mock<ILogAttachmentService>().Object);
+        Services.AddSingleton(_attachmentService.Object);
         Services.AddSingleton(_vehicleService.Object);
         Services.AddSingleton(userSettings.Object);
     }
@@ -351,5 +352,101 @@ public class VehicleLogTests : BunitContext
 
         Assert.Empty(cut.FindAll(".modal-body img"));
         Assert.Single(cut.FindAll(".modal-body .bi-file-image"));
+    }
+
+    private static List<LogEntry> DeleteEntries() => new()
+    {
+        new LogEntry { Id = 10, VehicleId = Car.Id, Date = new DateTime(2026, 3, 1), Description = "Oil change", Type = "maintenance" },
+        new LogEntry
+        {
+            Id = 11, VehicleId = Car.Id, Date = new DateTime(2026, 2, 1), Description = "Brake repair", Type = "repair",
+            Attachments = new List<LogAttachment>
+            {
+                new() { Id = 1, LogEntryId = 11, FileName = "a.pdf", StoredFileName = "a.pdf", ContentType = "application/pdf" },
+                new() { Id = 2, LogEntryId = 11, FileName = "b.png", StoredFileName = "b.png", ContentType = "image/png" }
+            }
+        }
+    };
+
+    private IRenderedComponent<VehicleLog> RenderSingle(List<LogEntry> entries)
+    {
+        _logEntryService.Setup(s => s.GetByVehicleIdAsync(Car.Id)).ReturnsAsync(entries);
+        return Render<VehicleLog>(parameters => parameters.Add(p => p.vehicleId, Car.Id));
+    }
+
+    private static AngleSharp.Dom.IElement FindDeleteButton(IRenderedComponent<VehicleLog> cut, string description) =>
+        cut.FindAll("tbody tr")
+            .Single(row => row.TextContent.Contains(description))
+            .QuerySelector("button.btn-outline-danger")!;
+
+    [Fact]
+    public void EachRow_HasDeleteButton()
+    {
+        var cut = RenderSingle(DeleteEntries());
+
+        var rows = cut.FindAll("tbody tr");
+        Assert.Equal(2, rows.Count);
+        foreach (var row in rows)
+        {
+            var button = row.QuerySelector("button.btn-outline-danger");
+            Assert.NotNull(button);
+            Assert.Contains("Delete", button!.TextContent);
+            Assert.NotNull(button.QuerySelector("i.bi-trash"));
+        }
+    }
+
+    [Fact]
+    public void Delete_WhenConfirmCancelled_DoesNotDelete()
+    {
+        JSInterop.Setup<bool>("confirm", _ => true).SetResult(false);
+        var cut = RenderSingle(DeleteEntries());
+
+        FindDeleteButton(cut, "Oil change").Click();
+
+        JSInterop.VerifyInvoke("confirm");
+        _attachmentService.Verify(s => s.DeleteByLogEntryIdAsync(It.IsAny<int>()), Times.Never);
+        _logEntryService.Verify(s => s.DeleteAsync(It.IsAny<int>()), Times.Never);
+        _logEntryService.Verify(s => s.GetByVehicleIdAsync(Car.Id), Times.Once);
+        Assert.Empty(cut.FindAll(".toast"));
+    }
+
+    [Fact]
+    public void Delete_WhenConfirmed_DeletesAttachmentsAndEntryAndReloads()
+    {
+        JSInterop.Setup<bool>("confirm", _ => true).SetResult(true);
+        var cut = RenderSingle(DeleteEntries());
+
+        FindDeleteButton(cut, "Oil change").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            _attachmentService.Verify(s => s.DeleteByLogEntryIdAsync(10), Times.Once);
+            _logEntryService.Verify(s => s.DeleteAsync(10), Times.Once);
+            _logEntryService.Verify(s => s.GetByVehicleIdAsync(Car.Id), Times.Exactly(2));
+            Assert.Contains("Log entry deleted successfully!", cut.Find(".toast-body").TextContent);
+        });
+
+        // Let the handler finish hiding the toast so it doesn't outlive the test context.
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".toast")), TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public void Delete_ConfirmMessage_NamesEntryAndMentionsAttachmentsOnlyWhenPresent()
+    {
+        JSInterop.Setup<bool>("confirm", _ => true).SetResult(false);
+        var cut = RenderSingle(DeleteEntries());
+
+        FindDeleteButton(cut, "Oil change").Click();
+        FindDeleteButton(cut, "Brake repair").Click();
+
+        var messages = JSInterop.Invocations["confirm"].Select(i => (string)i.Arguments[0]!).ToList();
+        Assert.Equal(2, messages.Count);
+
+        Assert.Contains("Oil change", messages[0]);
+        Assert.Contains(new DateTime(2026, 3, 1).ToShortDateString(), messages[0]);
+        Assert.DoesNotContain("attachment", messages[0]);
+
+        Assert.Contains("Brake repair", messages[1]);
+        Assert.Contains("2 attachment(s) will also be deleted", messages[1]);
     }
 }
