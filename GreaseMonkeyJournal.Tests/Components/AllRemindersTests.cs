@@ -225,16 +225,15 @@ public class AllRemindersTests : BunitContext
             Make(3, "Later task", 20)
         };
         _reminderService
-            .Setup(s => s.CompleteReminderAsync(2, It.IsAny<string>(), It.IsAny<DateTime>(), false, null))
+            .Setup(s => s.CompleteReminderAsync(2, It.Is<ReminderCompletion>(c => !c.ScheduleNext)))
             .Callback(() => _reminders.Single(r => r.Id == 2).IsCompleted = true)
             .Returns(Task.CompletedTask);
-        JSInterop.Setup<bool>("confirm", inv => inv.Arguments[0]!.ToString()!.StartsWith("Mark reminder")).SetResult(true);
-        JSInterop.Setup<bool>("confirm", inv => inv.Arguments[0]!.ToString()!.StartsWith("Recreate")).SetResult(false);
 
         var cut = RenderAt("/reminders?status=overdue");
         Assert.Equal(new[] { "Old task", "Yesterday task" }, RowDescriptions(cut));
 
         cut.FindAll("tbody tr")[1].QuerySelector("button.btn-success")!.Click();
+        cut.Find("#completeReminder").Click();
 
         cut.WaitForAssertion(() =>
         {
@@ -244,6 +243,35 @@ public class AllRemindersTests : BunitContext
             Assert.Equal("1", tabs[0].QuerySelector(".badge")!.TextContent.Trim());
             Assert.Equal("1", tabs[3].QuerySelector(".badge")!.TextContent.Trim());
         });
-        _reminderService.Verify(s => s.CompleteReminderAsync(2, It.IsAny<string>(), It.IsAny<DateTime>(), false, null), Times.Once);
+        _reminderService.Verify(s => s.CompleteReminderAsync(2, It.Is<ReminderCompletion>(c => !c.ScheduleNext)), Times.Once);
+    }
+
+    private IRenderedComponent<AllReminders> RenderWithVehicle(Vehicle vehicle)
+    {
+        _reminders = new List<Reminder>
+        {
+            new() { Id = 1, VehicleId = vehicle.Id, Vehicle = vehicle, Description = "Grease bearings", Type = "maintenance", DueDate = DateTime.Today.AddDays(30) }
+        };
+        JSInterop.Mode = JSRuntimeMode.Loose;
+
+        return Render<AllReminders>();
+    }
+
+    [Fact]
+    public void SerialNumberVehicle_ShowsSerialInParentheses()
+    {
+        var cut = RenderWithVehicle(new Vehicle { Id = 1, Make = "Husqvarna", Model = "TS 138", VehicleType = VehicleType.Lawnmower, SerialNumber = "SN-12345" });
+
+        var cell = cut.Find("tbody td").TextContent;
+        Assert.Contains("(SN-12345)", cell);
+        Assert.DoesNotContain("()", cut.Markup);
+    }
+
+    [Fact]
+    public void RegistrationVehicle_ShowsRegistration()
+    {
+        var cut = RenderWithVehicle(new Vehicle { Id = 2, Make = "Toyota", Model = "Corolla", VehicleType = VehicleType.Car, Registration = "ABC123" });
+
+        Assert.Contains("(ABC123)", cut.Find("tbody td").TextContent);
     }
 }

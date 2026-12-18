@@ -86,6 +86,38 @@ public class LogAttachmentService : ILogAttachmentService
         _logger.LogInformation("Deleted attachment {AttachmentId}", attachmentId);
     }
 
+    public async Task DeleteByLogEntryIdAsync(int logEntryId)
+    {
+        var attachments = await _context.LogAttachments
+            .Where(a => a.LogEntryId == logEntryId)
+            .ToListAsync();
+        if (attachments.Count == 0) return;
+
+        foreach (var attachment in attachments)
+        {
+            var filePath = Path.Combine(_env.ContentRootPath, "uploads", attachment.StoredFileName);
+            if (!File.Exists(filePath))
+            {
+                _logger.LogWarning("Attachment file {StoredFileName} for log entry {LogEntryId} was not found", attachment.StoredFileName, logEntryId);
+                continue;
+            }
+
+            try
+            {
+                File.Delete(filePath);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogWarning(ex, "Could not delete attachment file {StoredFileName} for log entry {LogEntryId}", attachment.StoredFileName, logEntryId);
+            }
+        }
+
+        _context.LogAttachments.RemoveRange(attachments);
+        await _context.SaveChangesAsync();
+
+        _logger.LogInformation("Deleted {Count} attachments for log entry {LogEntryId}", attachments.Count, logEntryId);
+    }
+
     public async Task<AttachmentDownload?> GetFileAsync(int attachmentId)
     {
         var attachment = await _context.LogAttachments.FindAsync(attachmentId);

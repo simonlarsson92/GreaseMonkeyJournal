@@ -70,7 +70,7 @@
                         <div class="card text-center">
                             <div class="card-body">
                                 <i class="bi bi-car-front text-primary" style="font-size: 2.5rem;"></i>
-                                <h3 class="mt-2">@vehicles.Count</h3>
+                                <h3 class="mt-2">@activeVehicles.Count</h3>
                                 <p class="text-muted mb-0">Total Vehicles</p>
                                 <a href="/vehicles" class="btn btn-sm btn-outline-primary mt-2">View All</a>
                             </div>
@@ -107,6 +107,31 @@
                     </div>
                 </div>
 
+                <!-- Spending -->
+                <div class="row mb-4">
+                    <div class="col-12">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0">Spending</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="mb-3">
+                                    <div class="text-muted small">Last 12 months</div>
+                                    <div class="fs-4 fw-semibold">@FormatCurrency(spendingTotal)</div>
+                                </div>
+                                @if (spendingTotal != 0)
+                                {
+                                    <SpendingBarChart Bars="spendingBars" FormatAmount="FormatCurrency" />
+                                }
+                                else
+                                {
+                                    <p class="text-muted text-center mb-0">No costs recorded in the last 12 months</p>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="row">
                     <!-- My Vehicles -->
                     <div class="col-lg-6 mb-4">
@@ -115,28 +140,32 @@
                                 <h5 class="mb-0">My Vehicles</h5>
                             </div>
                             <div class="card-body">
-                                @if (vehicles.Any())
+                                @if (activeVehicles.Any())
                                 {
                                     <div class="list-group list-group-flush">
-                                        @foreach (var vehicle in vehicles.Take(5))
+                                        @foreach (var vehicle in activeVehicles.Take(5))
                                         {
-                                            <a href="/vehicle/@vehicle.Id/logs" class="list-group-item list-group-item-action">
+                                            <a href="/vehicle/@vehicle.Id" class="list-group-item list-group-item-action">
                                                 <div class="d-flex w-100 justify-content-between align-items-center">
                                                     <div>
                                                         <h6 class="mb-1">@vehicle.Year @vehicle.Make @vehicle.Model</h6>
-                                                        <small class="text-muted">@vehicle.Registration</small>
+                                                        <small class="text-muted">@(vehicle.GetIdentifierDisplay())</small>
                                                     </div>
                                                     <i class="bi bi-chevron-right"></i>
                                                 </div>
                                             </a>
                                         }
                                     </div>
-                                    @if (vehicles.Count > 5)
+                                    @if (activeVehicles.Count > 5)
                                     {
                                         <div class="text-center mt-3">
                                             <a href="/vehicles" class="btn btn-sm btn-outline-primary">View All Vehicles</a>
                                         </div>
                                     }
+                                }
+                                else
+                                {
+                                    <p class="text-muted text-center mb-0">No active vehicles. <a href="/vehicles">View all vehicles</a></p>
                                 }
                             </div>
                         </div>
@@ -220,23 +249,33 @@
     [Inject] private IVehicleService VehicleService { get; set; } = default!;
     [Inject] private ILogEntryService LogEntryService { get; set; } = default!;
     [Inject] private IReminderService ReminderService { get; set; } = default!;
+    [Inject] private IUserSettingsService UserSettingsService { get; set; } = default!;
     
     private List<Vehicle> vehicles = new();
+    private List<Vehicle> activeVehicles = new();
     private List<LogEntry> logEntries = new();
     private List<LogEntry> recentLogEntries = new();
     private List<Reminder> allReminders = new();
     private List<Reminder> activeReminders = new();
     private List<Reminder> overdueReminders = new();
     private List<Reminder> upcomingReminders = new();
+    private IReadOnlyList<ChartBar> spendingBars = Array.Empty<ChartBar>();
+    private decimal spendingTotal;
+    private string currencyCode = "USD";
 
     protected override async Task OnInitializedAsync()
     {
-        // Load all data
+        // Load all data; archived vehicles only count towards showing the welcome banner
         vehicles = await VehicleService.GetAllAsync();
-        logEntries = await LogEntryService.GetAllAsync();
+        logEntries = (await LogEntryService.GetAllAsync())
+            .Where(l => l.Vehicle?.IsArchived != true)
+            .ToList();
         allReminders = await ReminderService.GetAllRemindersWithVehicleAsync();
+        currencyCode = await UserSettingsService.GetCurrencyCodeAsync();
         
         // Process data for dashboard
+        activeVehicles = vehicles.FilterByArchived(showArchived: false).ToList();
+
         recentLogEntries = logEntries
             .OrderByDescending(l => l.Date)
             .Take(5)
@@ -254,8 +293,13 @@
             .OrderBy(r => r.DueDate)
             .Take(5)
             .ToList();
+
+        spendingBars = SpendingChart.GetMonthBars(logEntries, DateTime.Today);
+        spendingTotal = spendingBars.Sum(b => b.Total);
     }
     
+    private string FormatCurrency(decimal amount) => CurrencyFormat.Format(amount, currencyCode);
+
     private string FormatDate(DateTime? date)
     {
         return date?.ToString("MMM dd") ?? "N/A";

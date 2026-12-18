@@ -51,6 +51,26 @@ public interface IVehicleService
     Task<List<Vehicle>> GetAllAsync();
 
     /// <summary>
+    /// Retrieves only the active vehicles, i.e. those whose <see cref="Vehicle.IsArchived"/> flag is false.
+    /// </summary>
+    /// <returns>
+    /// A task that represents the asynchronous operation. The task result contains
+    /// a list of all non-archived <see cref="Vehicle"/> entities. Returns an empty
+    /// list if there are no active vehicles.
+    /// </returns>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when the database context is not properly initialized or when there are
+    /// database connectivity issues.
+    /// </exception>
+    /// <example>
+    /// <code>
+    /// // Populate a vehicle dropdown without archived vehicles
+    /// var activeVehicles = await vehicleService.GetActiveAsync();
+    /// </code>
+    /// </example>
+    Task<List<Vehicle>> GetActiveAsync();
+
+    /// <summary>
     /// Retrieves a specific vehicle by its unique identifier.
     /// </summary>
     /// <param name="id">The unique identifier of the vehicle to retrieve. Must be a positive integer.</param>
@@ -158,6 +178,33 @@ public interface IVehicleService
     /// </code>
     /// </example>
     Task UpdateAsync(Vehicle vehicle);
+
+    /// <summary>
+    /// Archives or unarchives a vehicle by setting its <see cref="Vehicle.IsArchived"/> flag.
+    /// </summary>
+    /// <param name="id">The unique identifier of the vehicle. Must be a positive integer.</param>
+    /// <param name="isArchived">True to archive the vehicle, false to make it active again.</param>
+    /// <returns>
+    /// A task that represents the asynchronous operation. Only the archive flag is changed;
+    /// the vehicle's log entries, reminders, info cards and attachments are kept.
+    /// </returns>
+    /// <exception cref="ArgumentException">
+    /// Thrown when the provided ID is less than or equal to zero.
+    /// </exception>
+    /// <exception cref="KeyNotFoundException">
+    /// Thrown when no vehicle exists with the specified ID.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when the database context is not properly initialized or when there are
+    /// database connectivity issues.
+    /// </exception>
+    /// <example>
+    /// <code>
+    /// // Archive a sold vehicle, keeping its history
+    /// await vehicleService.SetArchivedAsync(123, true);
+    /// </code>
+    /// </example>
+    Task SetArchivedAsync(int id, bool isArchived);
 
     /// <summary>
     /// Removes a vehicle and all associated records from the database permanently.
