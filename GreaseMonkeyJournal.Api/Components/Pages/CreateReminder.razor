@@ -40,7 +40,7 @@
                                     <option value="0">Select a vehicle...</option>
                                     @foreach (var vehicle in vehicles)
                                     {
-                                        <option value="@vehicle.Id">@vehicle.Year @vehicle.Make @vehicle.Model (@vehicle.Registration)</option>
+                                        <option value="@vehicle.Id">@vehicle.Year @vehicle.Make @vehicle.Model @(vehicle.GetIdentifierParenthetical())</option>
                                     }
                                 </select>
                             </div>
@@ -74,8 +74,44 @@
                                 </div>
                             }
 
-                            <button type="submit" class="btn btn-primary w-100">
-                                <i class="bi bi-plus-circle me-2"></i>Create Reminder
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="checkbox" id="isRecurring" @bind="reminder.IsRecurring" />
+                                <label class="form-check-label" for="isRecurring">Recurring</label>
+                            </div>
+
+                            @if (reminder.IsRecurring)
+                            {
+                                <div class="mb-3">
+                                    <label for="intervalDays" class="form-label">Every (days)</label>
+                                    <input type="number" class="form-control" id="intervalDays" @bind="reminder.RecurrenceIntervalDays" min="1" />
+                                </div>
+
+                                @if (selectedVehicle != null && selectedVehicle.SpeedometerType != SpeedometerType.None)
+                                {
+                                    <div class="mb-3">
+                                        <label for="intervalReading" class="form-label">Every (@(selectedVehicle.SpeedometerType == SpeedometerType.Hours ? "hours" : "km"))</label>
+                                        <input type="number" class="form-control" id="intervalReading" @bind="reminder.RecurrenceIntervalSpeedometerUnits" min="0" />
+                                    </div>
+                                }
+                            }
+
+                            @if (errorMessage != null)
+                            {
+                                <div class="alert alert-danger py-2 mb-3" role="alert">
+                                    <i class="bi bi-exclamation-triangle me-2"></i>@errorMessage
+                                </div>
+                            }
+
+                            <button type="submit" class="btn btn-primary w-100" disabled="@isSaving">
+                                @if (isSaving)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-2"></span>
+                                }
+                                else
+                                {
+                                    <i class="bi bi-plus-circle me-2"></i>
+                                }
+                                Create Reminder
                             </button>
                         </EditForm>
                     }
@@ -84,22 +120,6 @@
         </div>
     </div>
 </div>
-
-@if (showSuccessMessage)
-{
-    <div class="position-fixed top-0 end-0 p-3" style="z-index: 11">
-        <div class="toast show" role="alert">
-            <div class="toast-header bg-success text-white">
-                <i class="bi bi-check-circle me-2"></i>
-                <strong class="me-auto">Success</strong>
-                <button type="button" class="btn-close btn-close-white" @onclick="() => showSuccessMessage = false"></button>
-            </div>
-            <div class="toast-body">
-                Reminder created successfully!
-            </div>
-        </div>
-    </div>
-}
 
 @code {
     [SupplyParameterFromQuery(Name = "vehicleId")] public string? VehicleIdQuery { get; set; }
@@ -111,11 +131,12 @@
     private List<Vehicle> vehicles = new();
     private Vehicle? selectedVehicle;
     private bool isLoading = true;
-    private bool showSuccessMessage = false;
+    private bool isSaving;
+    private string? errorMessage;
 
     protected override async Task OnInitializedAsync()
     {
-        vehicles = await VehicleService.GetAllAsync();
+        vehicles = await VehicleService.GetActiveAsync();
         var preselected = VehicleOverview.ResolvePreselectedVehicle(VehicleIdQuery, vehicles);
         if (preselected != null)
         {
@@ -132,21 +153,36 @@
 
     private async Task CreateReminderHandler()
     {
+        errorMessage = null;
         if (reminder.VehicleId == 0)
         {
             return;
         }
 
         reminder.IsCompleted = false;
-        await ReminderService.AddReminderAsync(reminder);
-        showSuccessMessage = true;
-        reminder = new() { DueDate = DateTime.Today.AddDays(30) };
-        selectedVehicle = null;
-        StateHasChanged();
+        if (selectedVehicle == null || selectedVehicle.SpeedometerType == SpeedometerType.None)
+        {
+            reminder.RecurrenceIntervalSpeedometerUnits = null;
+        }
 
-        await Task.Delay(3000);
-        showSuccessMessage = false;
-        StateHasChanged();
+        isSaving = true;
+        try
+        {
+            await ReminderService.AddReminderAsync(reminder);
+            NavigationManager.NavigateTo("/reminders");
+        }
+        catch (ArgumentException ex)
+        {
+            errorMessage = ex.ParamName == null ? ex.Message : ex.Message.Replace($" (Parameter '{ex.ParamName}')", string.Empty);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Could not create reminder: {ex.Message}";
+        }
+        finally
+        {
+            isSaving = false;
+        }
     }
 
     private string GetSpeedometerLabel(SpeedometerType speedometerType)

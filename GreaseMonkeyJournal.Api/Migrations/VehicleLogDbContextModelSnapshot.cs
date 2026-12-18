@@ -156,6 +156,15 @@ namespace GreaseMonkeyJournal.Migrations
                     b.Property<bool>("IsCompleted")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<bool>("IsRecurring")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<int?>("RecurrenceIntervalDays")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("RecurrenceIntervalSpeedometerUnits")
+                        .HasColumnType("decimal(65,30)");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasColumnType("longtext");
@@ -180,6 +189,9 @@ namespace GreaseMonkeyJournal.Migrations
 
                     b.Property<string>("Description")
                         .HasColumnType("longtext");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<string>("Make")
                         .IsRequired()
