@@ -66,6 +66,9 @@
                                                 <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => ShowEditDialog(entry)">
                                                     <i class="bi bi-pencil me-1"></i>Edit
                                                 </button>
+                                                <button type="button" class="btn btn-sm btn-outline-danger ms-1" @onclick="() => DeleteLogEntryAsync(entry)">
+                                                    <i class="bi bi-trash me-1"></i>Delete
+                                                </button>
                                             </td>
                                         </tr>
                                     }
@@ -171,6 +174,7 @@
     [Inject] private IVehicleService VehicleService { get; set; } = default!;
     [Inject] private NavigationManager Navigation { get; set; } = default!;
     [Inject] private IUserSettingsService UserSettingsService { get; set; } = default!;
+    [Inject] private IJSRuntime JSRuntime { get; set; } = default!;
 
     private const string VehicleColumn = "Vehicle";
     private const string ReadingColumn = "Reading";
@@ -271,6 +275,27 @@
         await Task.Delay(3000);
         showSuccessMessage = false;
         StateHasChanged();
+    }
+
+    private async Task DeleteLogEntryAsync(LogEntry entry)
+    {
+        var message = $"Delete log entry \"{entry.Description}\" from {entry.Date?.ToShortDateString()}?";
+        if (entry.Attachments.Count > 0)
+            message += $" Its {entry.Attachments.Count} attachment(s) will also be deleted.";
+
+        if (await JSRuntime.InvokeAsync<bool>("confirm", message))
+        {
+            await AttachmentService.DeleteByLogEntryIdAsync(entry.Id);
+            await LogEntryService.DeleteAsync(entry.Id);
+            logEntries = await GetLogEntriesAsync();
+            _currentPage = Math.Max(1, Math.Min(_currentPage, TotalPages));
+            successMessage = "Log entry deleted successfully!";
+            showSuccessMessage = true;
+            StateHasChanged();
+            await Task.Delay(3000);
+            showSuccessMessage = false;
+            StateHasChanged();
+        }
     }
 
     private void HandleDialogClosed()
