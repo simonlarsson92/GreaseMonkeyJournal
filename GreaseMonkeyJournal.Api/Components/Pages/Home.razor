@@ -147,7 +147,7 @@
                                             <div class="list-group-item">
                                                 <div class="d-flex w-100 justify-content-between">
                                                     <h6 class="mb-1">@log.Description</h6>
-                                                    <small class="text-muted">@FormatDate(log.Date)</small>
+                                                    <small class="text-muted">@formatter.CompactDate(log.Date)</small>
                                                 </div>
                                                 <small class="text-muted">@log.Vehicle?.Year @log.Vehicle?.Make @log.Vehicle?.Model</small>
                                             </div>
@@ -185,7 +185,7 @@
                                                     </div>
                                                     <div class="text-end">
                                                         <span class="badge @(isOverdue ? "bg-danger" : "bg-secondary")">
-                                                            @(isOverdue ? "Overdue" : "Due") @FormatDateLong(reminder.DueDate)
+                                                            @(isOverdue ? "Overdue" : "Due") @formatter.CompactDate(reminder.DueDate)
                                                         </span>
                                                     </div>
                                                 </div>
@@ -210,6 +210,7 @@
     [Inject] private IVehicleService VehicleService { get; set; } = default!;
     [Inject] private ILogEntryService LogEntryService { get; set; } = default!;
     [Inject] private IReminderService ReminderService { get; set; } = default!;
+    [Inject] private IUserSettingsService UserSettingsService { get; set; } = default!;
     
     private List<Vehicle> vehicles = new();
     private List<LogEntry> logEntries = new();
@@ -217,6 +218,7 @@
     private List<Reminder> allReminders = new();
     private List<Reminder> activeReminders = new();
     private List<Reminder> upcomingReminders = new();
+    private DisplayFormatter formatter = new("en-US", "USD");
 
     protected override async Task OnInitializedAsync()
     {
@@ -224,6 +226,7 @@
         vehicles = await VehicleService.GetAllAsync();
         logEntries = await LogEntryService.GetAllAsync();
         allReminders = await ReminderService.GetAllRemindersWithVehicleAsync();
+        formatter = await UserSettingsService.GetDisplayFormatterAsync();
         
         // Process data for dashboard
         recentLogEntries = logEntries
@@ -239,15 +242,5 @@
             .OrderBy(r => r.DueDate)
             .Take(5)
             .ToList();
-    }
-    
-    private string FormatDate(DateTime? date)
-    {
-        return date?.ToString("MMM dd") ?? "N/A";
-    }
-    
-    private string FormatDateLong(DateTime date)
-    {
-        return date.ToString("MMM dd, yyyy");
     }
 }

@@ -37,7 +37,7 @@
                                         <tr class="@(IsOverdue(reminder) ? "table-danger" : IsUpcoming(reminder) ? "table-warning" : "")">
                                             <td>@reminder.Vehicle?.Make @reminder.Vehicle?.Model (@reminder.Vehicle?.Registration)</td>
                                             <td>
-                                                @reminder.DueDate.ToShortDateString()
+                                                @formatter.ShortDate(reminder.DueDate)
                                                 @if (IsOverdue(reminder))
                                                 {
                                                     <i class="bi bi-exclamation-triangle text-danger ms-1" title="Overdue"></i>
@@ -140,6 +140,7 @@
     [Inject] private IReminderService ReminderService { get; set; } = default!;
     [Inject] private IVehicleService VehicleService { get; set; } = default!;
     [Inject] private IJSRuntime JSRuntime { get; set; } = default!;
+    [Inject] private IUserSettingsService UserSettingsService { get; set; } = default!;
 
     private const int PageSize = 25;
 
@@ -152,9 +153,11 @@
     private int _currentPage = 1;
     private bool showSuccessMessage = false;
     private string successMessage = "";
+    private DisplayFormatter formatter = new("en-US", "USD");
 
     protected override async Task OnInitializedAsync()
     {
+        formatter = await UserSettingsService.GetDisplayFormatterAsync();
         var reminders = await ReminderService.GetAllRemindersWithVehicleAsync();
         remindersList = reminders.OrderBy(r => r.DueDate).ToList();
     }

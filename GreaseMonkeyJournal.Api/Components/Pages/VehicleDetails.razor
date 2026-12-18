@@ -1,7 +1,6 @@
 @page "/vehicle/{VehicleId:int}"
 @using GreaseMonkeyJournal.Api.Components.Models
 @using GreaseMonkeyJournal.Api.Components.Services
-@using System.Globalization
 
 <PageTitle>Vehicle Details</PageTitle>
 
@@ -88,15 +87,15 @@
                             <div class="row g-3 mb-4">
                                 <div class="col-6 col-md-3">
                                     <div class="text-muted small">Total Cost</div>
-                                    <div class="fs-5 fw-semibold">@FormatCurrency(TotalCost)</div>
+                                    <div class="fs-5 fw-semibold">@formatter.Currency(TotalCost)</div>
                                 </div>
                                 <div class="col-6 col-md-3">
                                     <div class="text-muted small">Maintenance</div>
-                                    <div class="fs-5 fw-semibold text-success">@FormatCurrency(MaintenanceCost)</div>
+                                    <div class="fs-5 fw-semibold text-success">@formatter.Currency(MaintenanceCost)</div>
                                 </div>
                                 <div class="col-6 col-md-3">
                                     <div class="text-muted small">Repairs</div>
-                                    <div class="fs-5 fw-semibold text-warning">@FormatCurrency(RepairCost)</div>
+                                    <div class="fs-5 fw-semibold text-warning">@formatter.Currency(RepairCost)</div>
                                 </div>
                                 <div class="col-6 col-md-3">
                                     <div class="text-muted small">Log Entries</div>
@@ -121,9 +120,9 @@
                                             {
                                                 <tr>
                                                     <td>@row.Year</td>
-                                                    <td class="text-success">@FormatCurrency(row.Maintenance)</td>
-                                                    <td class="text-warning">@FormatCurrency(row.Repair)</td>
-                                                    <td class="fw-semibold">@FormatCurrency(row.Total)</td>
+                                                    <td class="text-success">@formatter.Currency(row.Maintenance)</td>
+                                                    <td class="text-warning">@formatter.Currency(row.Repair)</td>
+                                                    <td class="fw-semibold">@formatter.Currency(row.Total)</td>
                                                 </tr>
                                             }
                                         </tbody>
@@ -244,14 +243,7 @@
     private bool isLoading = true;
     private bool showSuccessMessage = false;
     private string successMessage = "";
-    private string currencyCode = "USD";
-    private static readonly Dictionary<string, string> CurrencyCultureMap = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["USD"] = "en-US",
-        ["EUR"] = "de-DE",
-        ["GBP"] = "en-GB",
-        ["SEK"] = "sv-SE"
-    };
+    private DisplayFormatter formatter = new("en-US", "USD");
 
     private bool IsEditing => editModel.Id > 0;
 
@@ -280,15 +272,8 @@
             cards = await InfoCardService.GetByVehicleIdAsync(VehicleId);
             logEntries = await LogEntryService.GetByVehicleIdAsync(VehicleId);
         }
-        currencyCode = await UserSettingsService.GetCurrencyCodeAsync();
+        formatter = await UserSettingsService.GetDisplayFormatterAsync();
         isLoading = false;
-    }
-
-    private string FormatCurrency(decimal amount)
-    {
-        if (!CurrencyCultureMap.TryGetValue(currencyCode, out var cultureName))
-            cultureName = "en-US";
-        return amount.ToString("C", CultureInfo.GetCultureInfo(cultureName));
     }
 
     private string IdentifierValue()

@@ -2,7 +2,6 @@
 @page "/vehicle/logs"
 @using GreaseMonkeyJournal.Api.Components.Models
 @using GreaseMonkeyJournal.Api.Components.Services
-@using System.Globalization
 @using Microsoft.AspNetCore.Components.Forms
 
 <PageTitle>Vehicle Log Entries</PageTitle>
@@ -41,7 +40,7 @@
                                     @foreach (var entry in PagedEntries)
                                     {
                                         <tr>
-                                            <td>@entry.Date?.ToShortDateString()</td>
+                                            <td>@formatter.ShortDate(entry.Date)</td>
                                             <td>@entry.Vehicle?.Make @entry.Vehicle?.Model @(entry.Vehicle?.GetIdentifierParenthetical())</td>
                                             <td>@entry.Description</td>
                                             <td>
@@ -49,7 +48,7 @@
                                                     @entry.Type
                                                 </span>
                                             </td>
-                                            <td>@FormatCurrency(entry.Cost)</td>
+                                            <td>@formatter.Currency(entry.Cost)</td>
                                             <td>@GetSpeedometerReadingDisplay(entry)</td>
                                             <td>@entry.Notes</td>
                                             <td>
@@ -194,19 +193,12 @@
     private string successMessage = "";
     private AddLogEntryDialog? dialogComponent;
     private LogEntry? selectedEntry;
-    private string currencyCode = "USD";
-    private static readonly Dictionary<string, string> CurrencyCultureMap = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["USD"] = "en-US",
-        ["EUR"] = "de-DE",
-        ["GBP"] = "en-GB",
-        ["SEK"] = "sv-SE"
-    };
+    private DisplayFormatter formatter = new("en-US", "USD");
 
     protected override async Task OnInitializedAsync()
     {
         logEntries = await GetLogEntriesAsync();
-        currencyCode = await UserSettingsService.GetCurrencyCodeAsync();
+        formatter = await UserSettingsService.GetDisplayFormatterAsync();
     }
 
     private async Task ShowAddDialog()
@@ -295,17 +287,9 @@
         if (logEntry.SpeedometerReading.HasValue)
         {
             var unit = logEntry.Vehicle.SpeedometerType == SpeedometerType.KM ? "km" : "h";
-            return $"{logEntry.SpeedometerReading:N0} {unit}";
+            return $"{formatter.Number(logEntry.SpeedometerReading.Value)} {unit}";
         }
         return "N/A";
-    }
-
-    private string FormatCurrency(decimal amount)
-    {
-        if (!CurrencyCultureMap.TryGetValue(currencyCode, out var cultureName))
-            cultureName = "en-US";
-
-        return amount.ToString("C", CultureInfo.GetCultureInfo(cultureName));
     }
 
     private void SortBy(string column)

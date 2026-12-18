@@ -55,10 +55,10 @@
                                                         @reminder.Type
                                                     </span>
                                                 </td>
-                                                <td>@reminder.DueDate.ToShortDateString()</td>
+                                                <td>@formatter.ShortDate(reminder.DueDate)</td>
                                                 @if (vehicle.SpeedometerType != SpeedometerType.None)
                                                 {
-                                                    <td>@(reminder.DueSpeedometerReading?.ToString() ?? "N/A")</td>
+                                                    <td>@(reminder.DueSpeedometerReading.HasValue ? formatter.Number(reminder.DueSpeedometerReading.Value) : "N/A")</td>
                                                 }
                                                 <td>
                                                     @if (reminder.IsCompleted)
@@ -165,6 +165,7 @@
     [Inject] private IVehicleService VehicleService { get; set; } = default!;
     [Inject] private NavigationManager NavigationManager { get; set; } = default!;
     [Inject] private IJSRuntime JSRuntime { get; set; } = default!;
+    [Inject] private IUserSettingsService UserSettingsService { get; set; } = default!;
 
     private Vehicle? vehicle;
     private List<Reminder> reminders = new();
@@ -176,9 +177,11 @@
     private bool showSuccessMessage = false;
     private string successMessage = "";
     private object newReminderModel = new();
+    private DisplayFormatter formatter = new("en-US", "USD");
 
     protected override async Task OnInitializedAsync()
     {
+        formatter = await UserSettingsService.GetDisplayFormatterAsync();
         vehicle = await VehicleService.GetByIdAsync(VehicleId);
         reminders = await ReminderService.GetRemindersForVehicleAsync(VehicleId);
         isLoading = false;
