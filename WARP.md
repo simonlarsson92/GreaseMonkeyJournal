@@ -202,14 +202,14 @@ Following patterns from `.github/copilot.md`:
 
 ## Testing Approach
 
-Uses **xUnit** with **Moq** for mocking and **Microsoft.EntityFrameworkCore.InMemory** for database tests.
+Uses **xUnit** with **Moq** for mocking, **Microsoft.EntityFrameworkCore.InMemory** for database tests, and **bUnit** for Blazor component tests.
 
 ### Test Organization
 
 - **Service Tests** - Unit tests for business logic with mocked dependencies
   - `VehicleServiceTests.cs`, `LogEntryServiceTests.cs`, `ReminderServiceTests.cs`
-- **Component Tests** - Blazor component tests
-  - `VehiclesTests.cs`, `CreateVehicleTests.cs`, etc.
+- **Component Tests** - Blazor component tests with bUnit (`BunitContext`, services mocked with Moq)
+  - `Components/NavMenuTests.cs`, `Components/CreateReminderTests.cs`, `Components/CreateVehicleTests.cs`
 - **Integration Tests** - Dependency injection and service registration
   - `DependencyInjectionIntegrationTests.cs`
 
