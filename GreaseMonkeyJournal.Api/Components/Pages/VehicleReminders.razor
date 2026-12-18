@@ -131,9 +131,25 @@
                                         <input type="number" class="form-control" id="dueReading" @bind="newDueSpeedometerReading" />
                                     </div>
                                 }
+                                @if (!string.IsNullOrEmpty(errorMessage))
+                                {
+                                    <div class="col-12">
+                                        <div class="alert alert-danger py-2 mb-0">
+                                            <i class="bi bi-exclamation-triangle me-2"></i>@errorMessage
+                                        </div>
+                                    </div>
+                                }
                                 <div class="col-12">
-                                    <button type="submit" class="btn btn-primary">
-                                        <i class="bi bi-plus-circle me-2"></i>Add Reminder
+                                    <button type="submit" class="btn btn-primary" disabled="@isSaving">
+                                        @if (isSaving)
+                                        {
+                                            <span class="spinner-border spinner-border-sm me-2"></span>
+                                        }
+                                        else
+                                        {
+                                            <i class="bi bi-plus-circle me-2"></i>
+                                        }
+                                        Add Reminder
                                     </button>
                                 </div>
                             </div>
@@ -177,6 +193,8 @@
     private bool isLoading = true;
     private bool showSuccessMessage = false;
     private string successMessage = "";
+    private bool isSaving;
+    private string errorMessage = string.Empty;
     private object newReminderModel = new();
 
     protected override async Task OnInitializedAsync()
@@ -188,6 +206,7 @@
 
     private async Task AddReminderAsync()
     {
+        errorMessage = string.Empty;
         if (string.IsNullOrWhiteSpace(newDescription) || string.IsNullOrWhiteSpace(newType)) return;
         var reminder = new Reminder
         {
@@ -198,8 +217,22 @@
             DueSpeedometerReading = newDueSpeedometerReading,
             IsCompleted = false
         };
-        await ReminderService.AddReminderAsync(reminder);
-        reminders = await ReminderService.GetRemindersForVehicleAsync(VehicleId);
+        isSaving = true;
+        try
+        {
+            await ReminderService.AddReminderAsync(reminder);
+            reminders = await ReminderService.GetRemindersForVehicleAsync(VehicleId);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Could not add reminder: {ex.Message}";
+            return;
+        }
+        finally
+        {
+            isSaving = false;
+        }
+
         newDescription = string.Empty;
         newType = string.Empty;
         newDueDate = DateTime.Today.AddDays(30);
