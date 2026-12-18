@@ -19,6 +19,8 @@ Conventions: pages call services through interfaces registered in
 `Extensions/ServiceCollectionExtensions.cs`; no DbContext in pages. Schema
 changes need an EF migration (`cd GreaseMonkeyJournal.Api && dotnet ef migrations add <Name>`);
 migrations run automatically on startup.
+Display dates, numbers and currency go through `DisplayFormatter` (obtained via
+`IUserSettingsService.GetDisplayFormatterAsync()`), not inline `ToString`.
 
 ## Set up a fresh checkout
 

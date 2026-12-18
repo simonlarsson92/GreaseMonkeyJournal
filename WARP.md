@@ -132,6 +132,11 @@ The application follows a **service layer pattern** with interface-based depende
    - Has dependency on `ILogEntryService` for completing reminders
    - Special method: `CompleteReminderAsync()` marks reminder complete and creates log entry
 
+4. **IUserSettingsService** / **UserSettingsService**
+   - Per-browser display preferences stored in localStorage: currency (`currencyCode`) and date/number format (`dateFormat`)
+   - Falls back to defaults (`USD`, `en-US`) when JS interop isn't available (prerender)
+   - `GetDisplayFormatterAsync()` returns a `DisplayFormatter`, the single place for display formatting of dates, numbers and currency (`ShortDate`, `CompactDate`, `DateAndTime`, `Number`, `Currency`)
+
 #### Dependency Injection
 
 All services are registered using extension methods in `Extensions/ServiceCollectionExtensions.cs`:
