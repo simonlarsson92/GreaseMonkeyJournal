@@ -43,6 +43,9 @@ public static class ServiceCollectionExtensions
         // Register attachment service
         services.AddScoped<ILogAttachmentService, LogAttachmentService>();
 
+        // Register first-run account setup service (depends on Identity's UserManager)
+        services.AddScoped<IAccountSetupService, AccountSetupService>();
+
         return services;
     }
 
