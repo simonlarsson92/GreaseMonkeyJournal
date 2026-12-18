@@ -22,6 +22,11 @@ Conventions: pages call services through interfaces registered in
 changes need an EF migration (`cd GreaseMonkeyJournal.Api && dotnet ef migrations add <Name>`);
 migrations run automatically on startup.
 
+- Theming: light theme values live in `:root` of `wwwroot/css/site.css`, dark
+  values in `[data-bs-theme="dark"]`; light-only rule overrides are prefixed with
+  `[data-bs-theme="light"]`. New colour pairs must meet WCAG AA (4.5:1 for text);
+  `LightThemeContrastTests` checks this.
+
 ## Set up a fresh checkout
 
 Requires the .NET 10 SDK. No env files are needed to build or test.
