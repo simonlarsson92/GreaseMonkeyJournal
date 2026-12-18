@@ -52,6 +52,7 @@ public class HomeTests : BunitContext
         Assert.Contains("border-danger", card.ClassList);
         Assert.Contains("text-danger", card.QuerySelector("h3")!.ClassList);
         Assert.Contains("text-danger", card.QuerySelector("i.bi")!.ClassList);
+        Assert.Contains("btn-outline-danger", card.QuerySelector("a")!.ClassList);
         Assert.Equal("/reminders?status=overdue", card.QuerySelector("a")!.GetAttribute("href"));
         Assert.Equal(4, cut.FindAll(".row.mb-4 > .col-md-3").Count);
     }
@@ -69,6 +70,8 @@ public class HomeTests : BunitContext
         Assert.DoesNotContain("text-danger", card.QuerySelector("h3")!.ClassList);
         Assert.DoesNotContain("text-danger", card.QuerySelector("i.bi")!.ClassList);
         Assert.Contains("text-muted", card.QuerySelector("i.bi")!.ClassList);
+        Assert.DoesNotContain("btn-outline-danger", card.QuerySelector("a")!.ClassList);
+        Assert.Contains("btn-outline-secondary", card.QuerySelector("a")!.ClassList);
     }
 
     [Fact]
