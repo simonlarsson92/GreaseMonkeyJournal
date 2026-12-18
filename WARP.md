@@ -132,6 +132,11 @@ The application follows a **service layer pattern** with interface-based depende
    - Has dependency on `ILogEntryService` for completing reminders
    - Special method: `CompleteReminderAsync()` marks reminder complete and creates log entry
 
+4. **ILogExportService** / **LogExportService**
+   - Builds CSV exports of maintenance log entries (UTF-8 with BOM, RFC 4180 quoting, formula-injection guard)
+   - Served by the `GET /api/logs/export?vehicleId={id}` endpoint in `Program.cs`; omit `vehicleId` to export all vehicles
+   - Used by the "Export CSV" button on the Log Entries page
+
 #### Dependency Injection
 
 All services are registered using extension methods in `Extensions/ServiceCollectionExtensions.cs`:
