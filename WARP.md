@@ -168,6 +168,7 @@ Services use **Scoped** lifetime (one instance per HTTP request) to align with E
 - **Vehicle** - Vehicle information (make, model, year, VIN, odometer). Its `IsArchived` flag hides a sold or retired vehicle from everyday views (dashboard, vehicle dropdowns, all-reminders page, reminder emails) while keeping its logs and reminders
 - **LogEntry** - Maintenance records of any type from `LogEntryTypes` (linked to Vehicle via foreign key)
 - **Reminder** - Upcoming reminders of any type from `LogEntryTypes` (linked to Vehicle)
+- **VehiclePart** - Parts and consumables per vehicle: part number, supplier, last price, quantity per service with a unit (linked to Vehicle, cascade delete)
 - **LogEntryTypes** - The single list of log entry and reminder types (Repair, Maintenance, Inspection, Fuel, Tyres/Parts, Other) with labels, badge classes and the per-type cost breakdown
 - **SpendingChart** - Pure helper that groups dated log entry costs into chart bars (`ChartBar`): one per year, or the last 12 months, each split by type
 - **CurrencyFormat** - Formats amounts in the user's currency (currency code mapped to a culture, en-US fallback)
@@ -214,7 +215,7 @@ Following patterns from `.github/copilot.md`:
 
 - **Vehicles.razor** - Vehicle list/management
 - **Home.razor** - Dashboard: summary cards, a Spending card (last 12 months fleet total and bar chart), vehicles, recent maintenance, reminders
-- **VehicleDetails.razor** - Vehicle hub: status, upcoming reminders, recent logs, cost summary with a Year/Month spending chart, info cards
+- **VehicleDetails.razor** - Vehicle hub: status, upcoming reminders, recent logs, cost summary with a Year/Month spending chart, info cards, parts & consumables
 - **VehicleLog.razor** - Lists log entries for one vehicle or all vehicles, with sorting, paging and filtering (vehicle, type, date range, text search)
 - **VehicleReminders.razor** - Manage reminders for a vehicle
 - **CreateVehicle.razor**, **EditVehicle.razor** - Vehicle CRUD
@@ -222,6 +223,7 @@ Following patterns from `.github/copilot.md`:
 - **EditReminderDialog.razor** - Modal for editing a reminder, used by AllReminders.razor and VehicleReminders.razor
 - **CompleteReminderDialog.razor** - "Complete reminder" modal used by AllReminders and VehicleReminders; records the log entry's date, cost, reading and notes and suggests the next due date/reading from the reminder's recurrence intervals
 - **SpendingBarChart.razor** - Plain HTML/CSS stacked bar chart of `ChartBar`s, coloured by type badge class (no JS)
+- **VehiclePartsSection.razor** - Parts & consumables table and add/edit form, rendered on VehicleDetails
 
 ## Testing Approach
 
@@ -230,9 +232,9 @@ Uses **xUnit** with **Moq** for mocking and **Microsoft.EntityFrameworkCore.InMe
 ### Test Organization
 
 - **Service Tests** - Unit tests for business logic with mocked dependencies
-  - `VehicleServiceTests.cs`, `LogEntryServiceTests.cs`, `ReminderServiceTests.cs`
+  - `VehicleServiceTests.cs`, `LogEntryServiceTests.cs`, `ReminderServiceTests.cs`, `VehiclePartServiceTests.cs`
 - **Component Tests** - Blazor component tests using bUnit, with services mocked via Moq
-  - `AllRemindersTests.cs`, `CreateReminderTests.cs`, `CreateVehicleTests.cs`, `HomeTests.cs`, `NavMenuTests.cs`, `VehicleLogTests.cs`, `CompleteReminderDialogTests.cs`, `EditReminderDialogTests.cs`, `SpendingBarChartTests.cs`, `VehicleDetailsTests.cs`
+  - `AllRemindersTests.cs`, `CreateReminderTests.cs`, `CreateVehicleTests.cs`, `HomeTests.cs`, `NavMenuTests.cs`, `VehicleLogTests.cs`, `CompleteReminderDialogTests.cs`, `EditReminderDialogTests.cs`, `SpendingBarChartTests.cs`, `VehicleDetailsTests.cs`, `VehiclePartsSectionTests.cs`
 - **Integration Tests** - Dependency injection and service registration
   - `DependencyInjectionIntegrationTests.cs`
 
