@@ -14,22 +14,44 @@ public class CreateReminderTests : BunitContext
 
     public CreateReminderTests()
     {
-        var mockVehicleService = new Mock<IVehicleService>();
-        mockVehicleService.Setup(x => x.GetAllAsync()).ReturnsAsync(new List<Vehicle>
-        {
-            new() { Id = 1, Make = "Toyota", Model = "Corolla", Year = 2020, Registration = "ABC123" }
-        });
-        Services.AddSingleton(mockVehicleService.Object);
         Services.AddSingleton(_mockReminderService.Object);
+    }
+
+    private IRenderedComponent<CreateReminder> RenderWithVehicle(Vehicle vehicle)
+    {
+        var vehicleService = new Mock<IVehicleService>();
+        vehicleService.Setup(s => s.GetAllAsync()).ReturnsAsync(new List<Vehicle> { vehicle });
+
+        Services.AddSingleton(vehicleService.Object);
+
+        return Render<CreateReminder>();
     }
 
     private IRenderedComponent<CreateReminder> RenderAndFill(string description)
     {
-        var cut = Render<CreateReminder>();
+        var cut = RenderWithVehicle(new Vehicle { Id = 1, Make = "Toyota", Model = "Corolla", Year = 2020, Registration = "ABC123" });
         cut.Find("#vehicleId").Change("1");
         cut.Find("#description").Change(description);
         cut.Find("#type").Change(LogEntryTypes.All[0].Value);
         return cut;
+    }
+
+    [Fact]
+    public void SerialNumberVehicle_ShowsSerialInOption()
+    {
+        var cut = RenderWithVehicle(new Vehicle { Id = 1, Year = 2019, Make = "Husqvarna", Model = "TS 138", VehicleType = VehicleType.Lawnmower, SerialNumber = "SN-12345" });
+
+        var option = cut.Find("#vehicleId option[value='1']").TextContent;
+        Assert.Contains("(SN-12345)", option);
+        Assert.DoesNotContain("()", cut.Markup);
+    }
+
+    [Fact]
+    public void RegistrationVehicle_ShowsRegistrationInOption()
+    {
+        var cut = RenderWithVehicle(new Vehicle { Id = 2, Year = 2020, Make = "Toyota", Model = "Corolla", VehicleType = VehicleType.Car, Registration = "ABC123" });
+
+        Assert.Contains("(ABC123)", cut.Find("#vehicleId option[value='2']").TextContent);
     }
 
     [Fact]

@@ -1,0 +1,159 @@
+@using GreaseMonkeyJournal.Api.Components.Models
+@using GreaseMonkeyJournal.Api.Components.Services
+
+<div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,0.5)">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-check-circle me-2"></i>Complete reminder</h5>
+                <button type="button" class="btn-close" aria-label="Close" @onclick="CancelAsync"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted mb-3">@Reminder.Description</p>
+
+                @if (errorMessage != null)
+                {
+                    <div class="alert alert-danger" role="alert">
+                        <i class="bi bi-exclamation-triangle me-2"></i>@errorMessage
+                    </div>
+                }
+
+                <div class="mb-3">
+                    <label for="logDescription" class="form-label">Log description *</label>
+                    <input type="text" class="form-control" id="logDescription" @bind="logDescription" required />
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-6">
+                        <label for="logDate" class="form-label">Date</label>
+                        <input type="date" class="form-control" id="logDate" @bind="logDate" @bind:format="yyyy-MM-dd" @bind:after="RecomputeNextDefaults" />
+                    </div>
+                    <div class="col-6">
+                        <label for="cost" class="form-label">Cost</label>
+                        <input type="number" class="form-control" id="cost" @bind="cost" step="0.01" min="0" />
+                    </div>
+                </div>
+
+                @if (SpeedometerType != SpeedometerType.None)
+                {
+                    <div class="mb-3">
+                        <label for="reading" class="form-label">@GetSpeedometerLabel(SpeedometerType)</label>
+                        <input type="number" class="form-control" id="reading" @bind="speedometerReading" @bind:after="RecomputeNextDefaults" min="0" />
+                    </div>
+                }
+
+                <div class="mb-3">
+                    <label for="notes" class="form-label">Notes</label>
+                    <textarea class="form-control" id="notes" rows="3" maxlength="500" @bind="notes"></textarea>
+                </div>
+
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" id="scheduleNext" @bind="scheduleNext" />
+                    <label class="form-check-label" for="scheduleNext">Schedule next reminder</label>
+                </div>
+
+                @if (scheduleNext)
+                {
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <label for="nextDueDate" class="form-label">Next due date</label>
+                            <input type="date" class="form-control" id="nextDueDate" @bind="nextDueDate" @bind:format="yyyy-MM-dd" />
+                        </div>
+                        @if (SpeedometerType != SpeedometerType.None)
+                        {
+                            <div class="col-6">
+                                <label for="nextDueReading" class="form-label">Next due @GetSpeedometerLabel(SpeedometerType).ToLowerInvariant()</label>
+                                <input type="number" class="form-control" id="nextDueReading" @bind="nextDueSpeedometerReading" min="0" />
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" @onclick="CancelAsync">Cancel</button>
+                <button type="button" class="btn btn-success" id="completeReminder" @onclick="CompleteAsync" disabled="@isSaving">
+                    <i class="bi bi-check-circle me-1"></i>Complete
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Reminder Reminder { get; set; } = default!;
+    [Parameter] public SpeedometerType SpeedometerType { get; set; }
+    [Parameter] public EventCallback OnCompleted { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+    [Inject] private IReminderService ReminderService { get; set; } = default!;
+
+    private string logDescription = string.Empty;
+    private DateTime logDate = DateTime.Today;
+    private decimal cost;
+    private decimal? speedometerReading;
+    private string? notes;
+    private bool scheduleNext;
+    private DateTime nextDueDate;
+    private decimal? nextDueSpeedometerReading;
+    private bool isSaving;
+    private string? errorMessage;
+
+    protected override void OnInitialized()
+    {
+        logDescription = $"Completed: {Reminder.Description}";
+        scheduleNext = Reminder.IsRecurring;
+        RecomputeNextDefaults();
+    }
+
+    private void RecomputeNextDefaults()
+    {
+        nextDueDate = Reminder.GetDefaultNextDueDate(logDate, DateTime.Today);
+        nextDueSpeedometerReading = Reminder.GetDefaultNextDueSpeedometerReading(speedometerReading, SpeedometerType);
+    }
+
+    private async Task CompleteAsync()
+    {
+        isSaving = true;
+        errorMessage = null;
+        try
+        {
+            var hasReading = SpeedometerType != SpeedometerType.None;
+            await ReminderService.CompleteReminderAsync(Reminder.Id, new ReminderCompletion
+            {
+                LogDescription = logDescription,
+                LogDate = logDate,
+                Cost = cost,
+                SpeedometerReading = hasReading ? speedometerReading : null,
+                Notes = notes,
+                ScheduleNext = scheduleNext,
+                NextDueDate = scheduleNext ? nextDueDate : null,
+                NextDueSpeedometerReading = scheduleNext && hasReading ? nextDueSpeedometerReading : null
+            });
+            await OnCompleted.InvokeAsync();
+        }
+        catch (ArgumentException ex)
+        {
+            // Show the validation message without the " (Parameter 'x')" suffix
+            errorMessage = ex.ParamName == null ? ex.Message : ex.Message.Replace($" (Parameter '{ex.ParamName}')", string.Empty);
+        }
+        catch (InvalidOperationException ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private Task CancelAsync() => OnCancel.InvokeAsync();
+
+    private static string GetSpeedometerLabel(SpeedometerType speedometerType)
+    {
+        return speedometerType switch
+        {
+            SpeedometerType.KM => "Kilometers",
+            SpeedometerType.Hours => "Hours",
+            _ => "Reading"
+        };
+    }
+}

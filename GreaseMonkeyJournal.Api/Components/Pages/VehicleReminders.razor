@@ -49,7 +49,13 @@
                                         @foreach (var reminder in reminders)
                                         {
                                             <tr>
-                                                <td>@reminder.Description</td>
+                                                <td>
+                                                    @reminder.Description
+                                                    @if (reminder.GetRecurrenceDisplay(vehicle.SpeedometerType) is string recurrence)
+                                                    {
+                                                        <div class="small text-muted"><i class="bi bi-arrow-repeat me-1"></i>@recurrence</div>
+                                                    }
+                                                </td>
                                                 <td>
                                                     <span class="badge @LogEntryTypes.GetBadgeClass(reminder.Type)">
                                                         @LogEntryTypes.GetLabel(reminder.Type)
@@ -78,10 +84,13 @@
                                                     <div class="d-flex gap-2">
                                                         @if (!reminder.IsCompleted)
                                                         {
-                                                            <button type="button" class="btn btn-sm btn-success" @onclick="() => CompleteReminderAsync(reminder)">
+                                                            <button type="button" class="btn btn-sm btn-success" @onclick="() => completingReminder = reminder">
                                                                 <i class="bi bi-check-circle me-1"></i>Complete
                                                             </button>
                                                         }
+                                                        <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => ShowEditDialog(reminder)">
+                                                            <i class="bi bi-pencil me-1"></i>Edit
+                                                        </button>
                                                         <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => DeleteReminderAsync(reminder)">
                                                             <i class="bi bi-trash me-1"></i>Delete
                                                         </button>
@@ -105,6 +114,12 @@
                         
                         <h6>Add Reminder</h6>
                         <EditForm Model="newReminderModel" OnValidSubmit="AddReminderAsync">
+                            @if (addErrorMessage != null)
+                            {
+                                <div class="alert alert-danger" role="alert">
+                                    <i class="bi bi-exclamation-triangle me-2"></i>@addErrorMessage
+                                </div>
+                            }
                             <div class="row g-3">
                                 <div class="col-md-6">
                                     <label for="description" class="form-label">Description *</label>
@@ -131,13 +146,25 @@
                                         <input type="number" class="form-control" id="dueReading" @bind="newDueSpeedometerReading" />
                                     </div>
                                 }
-                                @if (!string.IsNullOrEmpty(errorMessage))
-                                {
-                                    <div class="col-12">
-                                        <div class="alert alert-danger py-2 mb-0">
-                                            <i class="bi bi-exclamation-triangle me-2"></i>@errorMessage
-                                        </div>
+                                <div class="col-12">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="isRecurring" @bind="newIsRecurring" />
+                                        <label class="form-check-label" for="isRecurring">Recurring</label>
                                     </div>
+                                </div>
+                                @if (newIsRecurring)
+                                {
+                                    <div class="col-md-3">
+                                        <label for="intervalDays" class="form-label">Every (days)</label>
+                                        <input type="number" class="form-control" id="intervalDays" @bind="newRecurrenceIntervalDays" min="1" />
+                                    </div>
+                                    @if (vehicle.SpeedometerType != SpeedometerType.None)
+                                    {
+                                        <div class="col-md-3">
+                                            <label for="intervalReading" class="form-label">Every (@(vehicle.SpeedometerType == SpeedometerType.Hours ? "hours" : "km"))</label>
+                                            <input type="number" class="form-control" id="intervalReading" @bind="newRecurrenceIntervalSpeedometerUnits" min="0" />
+                                        </div>
+                                    }
                                 }
                                 <div class="col-12">
                                     <button type="submit" class="btn btn-primary" disabled="@isSaving">
@@ -160,6 +187,25 @@
         </div>
     </div>
 </div>
+
+@if (showEditDialog)
+{
+    <EditReminderDialog
+        @ref="editDialogComponent"
+        Reminder="selectedReminder"
+        SpeedometerType="selectedSpeedometerType"
+        OnReminderSaved="HandleReminderSaved"
+        OnClosed="HandleEditDialogClosed" />
+}
+
+@if (completingReminder != null && vehicle != null)
+{
+    <CompleteReminderDialog @key="completingReminder.Id"
+        Reminder="completingReminder"
+        SpeedometerType="vehicle.SpeedometerType"
+        OnCompleted="HandleReminderCompletedAsync"
+        OnCancel="() => completingReminder = null" />
+}
 
 @if (showSuccessMessage)
 {
@@ -190,11 +236,19 @@
     private string newType = string.Empty;
     private DateTime newDueDate = DateTime.Today.AddDays(30);
     private decimal? newDueSpeedometerReading;
+    private bool newIsRecurring;
+    private int? newRecurrenceIntervalDays;
+    private decimal? newRecurrenceIntervalSpeedometerUnits;
+    private string? addErrorMessage;
+    private Reminder? completingReminder;
     private bool isLoading = true;
     private bool showSuccessMessage = false;
     private string successMessage = "";
+    private bool showEditDialog = false;
+    private EditReminderDialog? editDialogComponent;
+    private Reminder? selectedReminder;
+    private SpeedometerType selectedSpeedometerType = SpeedometerType.None;
     private bool isSaving;
-    private string errorMessage = string.Empty;
     private object newReminderModel = new();
 
     protected override async Task OnInitializedAsync()
@@ -206,7 +260,7 @@
 
     private async Task AddReminderAsync()
     {
-        errorMessage = string.Empty;
+        addErrorMessage = null;
         if (string.IsNullOrWhiteSpace(newDescription) || string.IsNullOrWhiteSpace(newType)) return;
         var reminder = new Reminder
         {
@@ -215,6 +269,9 @@
             Type = newType,
             DueDate = newDueDate,
             DueSpeedometerReading = newDueSpeedometerReading,
+            IsRecurring = newIsRecurring,
+            RecurrenceIntervalDays = newRecurrenceIntervalDays,
+            RecurrenceIntervalSpeedometerUnits = vehicle?.SpeedometerType != SpeedometerType.None ? newRecurrenceIntervalSpeedometerUnits : null,
             IsCompleted = false
         };
         isSaving = true;
@@ -223,9 +280,14 @@
             await ReminderService.AddReminderAsync(reminder);
             reminders = await ReminderService.GetRemindersForVehicleAsync(VehicleId);
         }
+        catch (ArgumentException ex)
+        {
+            addErrorMessage = ex.ParamName == null ? ex.Message : ex.Message.Replace($" (Parameter '{ex.ParamName}')", string.Empty);
+            return;
+        }
         catch (Exception ex)
         {
-            errorMessage = $"Could not add reminder: {ex.Message}";
+            addErrorMessage = $"Could not add reminder: {ex.Message}";
             return;
         }
         finally
@@ -237,6 +299,9 @@
         newType = string.Empty;
         newDueDate = DateTime.Today.AddDays(30);
         newDueSpeedometerReading = null;
+        newIsRecurring = false;
+        newRecurrenceIntervalDays = null;
+        newRecurrenceIntervalSpeedometerUnits = null;
         successMessage = "Reminder added successfully!";
         showSuccessMessage = true;
         StateHasChanged();
@@ -245,28 +310,55 @@
         StateHasChanged();
     }
 
-    private async Task CompleteReminderAsync(Reminder reminder)
+    private async Task HandleReminderCompletedAsync()
     {
-        var logDescription = $"Completed: {reminder.Description}";
-        var logDate = DateTime.Today;
-        bool recreate = false;
-        DateTime? newDueDate = null;
-        if (await JSRuntime.InvokeAsync<bool>("confirm", $"Mark reminder '{reminder.Description}' as complete and create log entry?"))
+        completingReminder = null;
+        reminders = await ReminderService.GetRemindersForVehicleAsync(VehicleId);
+        successMessage = "Reminder completed successfully!";
+        showSuccessMessage = true;
+        StateHasChanged();
+        await Task.Delay(3000);
+        showSuccessMessage = false;
+        StateHasChanged();
+    }
+
+    private async Task ShowEditDialog(Reminder reminder)
+    {
+        selectedReminder = reminder;
+        selectedSpeedometerType = vehicle?.SpeedometerType ?? SpeedometerType.None;
+        showEditDialog = true;
+        StateHasChanged();
+        await Task.Yield();
+        if (editDialogComponent != null)
         {
-            recreate = await JSRuntime.InvokeAsync<bool>("confirm", "Recreate this reminder with a new due date?");
-            if (recreate)
-            {
-                newDueDate = DateTime.Today.AddDays(30);
-            }
-            await ReminderService.CompleteReminderAsync(reminder.Id, logDescription, logDate, recreate, newDueDate);
-            reminders = await ReminderService.GetRemindersForVehicleAsync(VehicleId);
-            successMessage = "Reminder completed successfully!";
-            showSuccessMessage = true;
-            StateHasChanged();
-            await Task.Delay(3000);
-            showSuccessMessage = false;
-            StateHasChanged();
+            await editDialogComponent.ShowModal();
         }
+    }
+
+    private async Task HandleReminderSaved(Reminder reminder)
+    {
+        await ReminderService.UpdateReminderAsync(reminder);
+        reminders = await ReminderService.GetRemindersForVehicleAsync(VehicleId);
+        successMessage = "Reminder updated successfully!";
+        showSuccessMessage = true;
+        StateHasChanged();
+
+        // Not awaited, so the dialog can close while the toast is still showing
+        _ = HideSuccessMessageAfterDelayAsync();
+    }
+
+    private async Task HideSuccessMessageAfterDelayAsync()
+    {
+        await Task.Delay(3000);
+        showSuccessMessage = false;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void HandleEditDialogClosed()
+    {
+        showEditDialog = false;
+        selectedReminder = null;
+        StateHasChanged();
     }
 
     private async Task DeleteReminderAsync(Reminder reminder)

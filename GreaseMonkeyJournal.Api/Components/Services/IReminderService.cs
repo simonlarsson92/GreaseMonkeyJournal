@@ -34,13 +34,14 @@ namespace GreaseMonkeyJournal.Api.Components.Services;
 /// await ReminderService.AddReminderAsync(oilChangeReminder);
 /// 
 /// // Completing a reminder with automatic log entry and follow-up scheduling
-/// await ReminderService.CompleteReminderAsync(
-///     reminderId: reminder.Id,
-///     logDescription: "Oil change completed - 5W-30 synthetic oil",
-///     logDate: DateTime.Today,
-///     recreate: true,
-///     newDueDate: DateTime.Today.AddMonths(6)
-/// );
+/// await ReminderService.CompleteReminderAsync(reminder.Id, new ReminderCompletion
+/// {
+///     LogDescription = "Oil change completed - 5W-30 synthetic oil",
+///     LogDate = DateTime.Today,
+///     Cost = 49.95m,
+///     ScheduleNext = true,
+///     NextDueDate = DateTime.Today.AddMonths(6)
+/// });
 /// </code>
 /// </example>
 public interface IReminderService
@@ -120,7 +121,8 @@ public interface IReminderService
     /// <param name="reminder">
     /// The <see cref="Reminder"/> entity to add. Must contain all required fields including
     /// VehicleId, Description, and DueDate. The IsCompleted property will be set to false
-    /// by default if not specified.
+    /// by default if not specified. A recurring reminder needs at least one interval
+    /// (days or speedometer units); a non-recurring reminder has its intervals cleared.
     /// </param>
     /// <returns>
     /// A task that represents the asynchronous operation. The reminder will be persisted
@@ -131,7 +133,8 @@ public interface IReminderService
     /// </exception>
     /// <exception cref="ArgumentException">
     /// Thrown when required reminder properties (VehicleId, Description, DueDate) are missing
-    /// or invalid, or when the VehicleId references a non-existent vehicle.
+    /// or invalid, when the VehicleId references a non-existent vehicle, or when a recurring
+    /// reminder has no interval or an interval that is not greater than zero.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// Thrown when the database context is not properly initialized or when there are
@@ -163,7 +166,9 @@ public interface IReminderService
     /// </summary>
     /// <param name="reminder">
     /// The <see cref="Reminder"/> entity with updated information. Must have a valid Id
-    /// that exists in the database. All properties will be updated to match the provided entity.
+    /// that exists in the database. Only Description, Type, DueDate and DueSpeedometerReading
+    /// are updated; VehicleId, IsCompleted and Id are left unchanged. The entity may be a
+    /// detached copy.
     /// </param>
     /// <returns>
     /// A task that represents the asynchronous operation. The reminder record in the database
@@ -243,37 +248,28 @@ public interface IReminderService
     Task DeleteReminderAsync(int id);
 
     /// <summary>
-    /// Completes a maintenance reminder and optionally creates a maintenance log entry and schedules a follow-up reminder.
-    /// This method provides a comprehensive workflow for handling completed maintenance tasks.
+    /// Completes a maintenance reminder, records the work as a maintenance log entry and optionally
+    /// schedules the next reminder, carrying over the reminder's recurrence settings.
     /// </summary>
     /// <param name="reminderId">
     /// The unique identifier of the reminder to complete. Must be a positive integer
     /// representing an existing active reminder in the database.
     /// </param>
-    /// <param name="logDescription">
-    /// A detailed description of the maintenance work performed. This will be used to create
-    /// a log entry recording the completed maintenance. Cannot be null or empty.
-    /// </param>
-    /// <param name="logDate">
-    /// The date when the maintenance was actually performed. This will be recorded in the
-    /// maintenance log entry for accurate historical tracking.
-    /// </param>
-    /// <param name="recreate">
-    /// Whether to create a new reminder for the next occurrence of this maintenance task.
-    /// Set to true for recurring maintenance like oil changes, false for one-time tasks.
-    /// </param>
-    /// <param name="newDueDate">
-    /// The due date for the new reminder if recreate is true. Must be provided when recreate
-    /// is true. Should be null when recreate is false.
+    /// <param name="completion">
+    /// The <see cref="ReminderCompletion"/> request: the log entry's description, date, cost,
+    /// speedometer reading and notes, and whether to schedule a next reminder with its due date
+    /// and optional due reading.
     /// </param>
     /// <returns>
     /// A task that represents the asynchronous operation. Upon completion, the original reminder
-    /// will be marked as completed, a maintenance log entry will be created, and optionally
-    /// a new reminder will be scheduled.
+    /// will be marked as completed, a maintenance log entry will be created with the reminder's type,
+    /// and optionally a new reminder will be scheduled.
     /// </returns>
     /// <exception cref="ArgumentException">
-    /// Thrown when reminderId is less than or equal to zero, when logDescription is null or empty,
-    /// or when recreate is true but newDueDate is not provided.
+    /// Thrown when reminderId is less than or equal to zero, when completion is null, when
+    /// LogDescription is empty, when Cost, SpeedometerReading or NextDueSpeedometerReading is negative,
+    /// when ScheduleNext is true without a NextDueDate, or when ScheduleNext is false but a
+    /// NextDueDate or NextDueSpeedometerReading is provided.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// Thrown when no reminder exists with the specified ID, when the reminder is already completed,
@@ -283,37 +279,40 @@ public interface IReminderService
     /// Thrown when there are database constraint violations during the completion process.
     /// </exception>
     /// <remarks>
-    /// This method performs multiple database operations as a logical unit of work:
+    /// This method performs multiple database operations in a single transaction:
     /// 1. Marks the original reminder as completed
-    /// 2. Creates a detailed maintenance log entry
-    /// 3. Optionally creates a new reminder for future maintenance
+    /// 2. Creates a maintenance log entry with the entered date, cost, reading and notes
+    /// 3. Optionally creates a new reminder that copies the description, type and recurrence
+    ///    settings (IsRecurring and both intervals) with the given next due date and reading
     /// 
-    /// The method includes the Vehicle navigation property when loading the reminder to ensure
-    /// proper context for log entry creation.
+    /// Pages call this through the CompleteReminderDialog component, which suggests the next
+    /// due values from the reminder's recurrence intervals.
     /// </remarks>
     /// <example>
     /// <code>
-    /// // Complete an oil change reminder with follow-up scheduling
-    /// await reminderService.CompleteReminderAsync(
-    ///     reminderId: 123,
-    ///     logDescription: "Oil change completed - 5W-30 synthetic oil, new filter installed. " +
-    ///                    "Checked fluid levels and tire pressure. Next change in 6 months or 5000 miles.",
-    ///     logDate: DateTime.Today,
-    ///     recreate: true,
-    ///     newDueDate: DateTime.Today.AddMonths(6)
-    /// );
+    /// // Complete a recurring oil change reminder and schedule the next one
+    /// await reminderService.CompleteReminderAsync(123, new ReminderCompletion
+    /// {
+    ///     LogDescription = "Oil change completed - 5W-30 synthetic oil, new filter installed",
+    ///     LogDate = DateTime.Today,
+    ///     Cost = 89.50m,
+    ///     SpeedometerReading = 45200,
+    ///     Notes = "Checked fluid levels and tire pressure",
+    ///     ScheduleNext = true,
+    ///     NextDueDate = DateTime.Today.AddDays(365),
+    ///     NextDueSpeedometerReading = 55200
+    /// });
     /// 
     /// // Complete a one-time inspection reminder
-    /// await reminderService.CompleteReminderAsync(
-    ///     reminderId: 456,
-    ///     logDescription: "Annual state inspection completed - passed all requirements",
-    ///     logDate: DateTime.Today,
-    ///     recreate: false,
-    ///     newDueDate: null
-    /// );
+    /// await reminderService.CompleteReminderAsync(456, new ReminderCompletion
+    /// {
+    ///     LogDescription = "Annual state inspection completed - passed all requirements",
+    ///     LogDate = DateTime.Today,
+    ///     ScheduleNext = false
+    /// });
     /// </code>
     /// </example>
-    Task CompleteReminderAsync(int reminderId, string logDescription, DateTime logDate, bool recreate, DateTime? newDueDate = null);
+    Task CompleteReminderAsync(int reminderId, ReminderCompletion completion);
 
     /// <summary>
     /// Retrieves all reminders from the database with associated vehicle information for comprehensive reporting and management.

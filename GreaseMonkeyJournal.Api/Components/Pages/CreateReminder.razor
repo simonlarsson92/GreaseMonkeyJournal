@@ -34,13 +34,20 @@
                             <DataAnnotationsValidator />
                             <ValidationSummary class="text-danger" />
 
+                            @if (errorMessage != null)
+                            {
+                                <div class="alert alert-danger" role="alert">
+                                    <i class="bi bi-exclamation-triangle me-2"></i>@errorMessage
+                                </div>
+                            }
+
                             <div class="mb-3">
                                 <label for="vehicleId" class="form-label">Vehicle *</label>
                                 <select id="vehicleId" class="form-select" @bind="reminder.VehicleId" @bind:after="OnVehicleSelected" required>
                                     <option value="0">Select a vehicle...</option>
                                     @foreach (var vehicle in vehicles)
                                     {
-                                        <option value="@vehicle.Id">@vehicle.Year @vehicle.Make @vehicle.Model (@vehicle.Registration)</option>
+                                        <option value="@vehicle.Id">@vehicle.Year @vehicle.Make @vehicle.Model @(vehicle.GetIdentifierParenthetical())</option>
                                     }
                                 </select>
                             </div>
@@ -74,11 +81,25 @@
                                 </div>
                             }
 
-                            @if (!string.IsNullOrEmpty(errorMessage))
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="checkbox" id="isRecurring" @bind="reminder.IsRecurring" />
+                                <label class="form-check-label" for="isRecurring">Recurring</label>
+                            </div>
+
+                            @if (reminder.IsRecurring)
                             {
-                                <div class="alert alert-danger py-2 mb-3">
-                                    <i class="bi bi-exclamation-triangle me-2"></i>@errorMessage
+                                <div class="mb-3">
+                                    <label for="intervalDays" class="form-label">Every (days)</label>
+                                    <input type="number" class="form-control" id="intervalDays" @bind="reminder.RecurrenceIntervalDays" min="1" />
                                 </div>
+
+                                @if (selectedVehicle != null && selectedVehicle.SpeedometerType != SpeedometerType.None)
+                                {
+                                    <div class="mb-3">
+                                        <label for="intervalReading" class="form-label">Every (@(selectedVehicle.SpeedometerType == SpeedometerType.Hours ? "hours" : "km"))</label>
+                                        <input type="number" class="form-control" id="intervalReading" @bind="reminder.RecurrenceIntervalSpeedometerUnits" min="0" />
+                                    </div>
+                                }
                             }
 
                             <button type="submit" class="btn btn-primary w-100" disabled="@isSaving">
@@ -111,7 +132,7 @@
     private Vehicle? selectedVehicle;
     private bool isLoading = true;
     private bool isSaving;
-    private string errorMessage = string.Empty;
+    private string? errorMessage;
 
     protected override async Task OnInitializedAsync()
     {
@@ -132,18 +153,27 @@
 
     private async Task CreateReminderHandler()
     {
-        errorMessage = string.Empty;
+        errorMessage = null;
         if (reminder.VehicleId == 0)
         {
             return;
         }
 
+        reminder.IsCompleted = false;
+        if (selectedVehicle == null || selectedVehicle.SpeedometerType == SpeedometerType.None)
+        {
+            reminder.RecurrenceIntervalSpeedometerUnits = null;
+        }
+
         isSaving = true;
         try
         {
-            reminder.IsCompleted = false;
             await ReminderService.AddReminderAsync(reminder);
             NavigationManager.NavigateTo("/reminders");
+        }
+        catch (ArgumentException ex)
+        {
+            errorMessage = ex.ParamName == null ? ex.Message : ex.Message.Replace($" (Parameter '{ex.ParamName}')", string.Empty);
         }
         catch (Exception ex)
         {
