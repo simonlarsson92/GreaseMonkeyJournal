@@ -88,6 +88,9 @@
                                                                 <i class="bi bi-check-circle me-1"></i>Complete
                                                             </button>
                                                         }
+                                                        <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => ShowEditDialog(reminder)">
+                                                            <i class="bi bi-pencil me-1"></i>Edit
+                                                        </button>
                                                         <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => DeleteReminderAsync(reminder)">
                                                             <i class="bi bi-trash me-1"></i>Delete
                                                         </button>
@@ -177,6 +180,16 @@
     </div>
 </div>
 
+@if (showEditDialog)
+{
+    <EditReminderDialog
+        @ref="editDialogComponent"
+        Reminder="selectedReminder"
+        SpeedometerType="selectedSpeedometerType"
+        OnReminderSaved="HandleReminderSaved"
+        OnClosed="HandleEditDialogClosed" />
+}
+
 @if (completingReminder != null && vehicle != null)
 {
     <CompleteReminderDialog @key="completingReminder.Id"
@@ -223,6 +236,10 @@
     private bool isLoading = true;
     private bool showSuccessMessage = false;
     private string successMessage = "";
+    private bool showEditDialog = false;
+    private EditReminderDialog? editDialogComponent;
+    private Reminder? selectedReminder;
+    private SpeedometerType selectedSpeedometerType = SpeedometerType.None;
     private object newReminderModel = new();
 
     protected override async Task OnInitializedAsync()
@@ -282,6 +299,45 @@
         StateHasChanged();
         await Task.Delay(3000);
         showSuccessMessage = false;
+        StateHasChanged();
+    }
+
+    private async Task ShowEditDialog(Reminder reminder)
+    {
+        selectedReminder = reminder;
+        selectedSpeedometerType = vehicle?.SpeedometerType ?? SpeedometerType.None;
+        showEditDialog = true;
+        StateHasChanged();
+        await Task.Yield();
+        if (editDialogComponent != null)
+        {
+            await editDialogComponent.ShowModal();
+        }
+    }
+
+    private async Task HandleReminderSaved(Reminder reminder)
+    {
+        await ReminderService.UpdateReminderAsync(reminder);
+        reminders = await ReminderService.GetRemindersForVehicleAsync(VehicleId);
+        successMessage = "Reminder updated successfully!";
+        showSuccessMessage = true;
+        StateHasChanged();
+
+        // Not awaited, so the dialog can close while the toast is still showing
+        _ = HideSuccessMessageAfterDelayAsync();
+    }
+
+    private async Task HideSuccessMessageAfterDelayAsync()
+    {
+        await Task.Delay(3000);
+        showSuccessMessage = false;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void HandleEditDialogClosed()
+    {
+        showEditDialog = false;
+        selectedReminder = null;
         StateHasChanged();
     }
 
