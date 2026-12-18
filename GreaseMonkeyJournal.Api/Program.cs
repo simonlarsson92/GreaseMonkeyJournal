@@ -120,34 +120,42 @@ try
         var context = scope.ServiceProvider.GetRequiredService<VehicleLogDbContext>();
         var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
         
-        // Retry logic for database connection
-        var maxRetries = 10;
-        var delay = TimeSpan.FromSeconds(5);
-        
-        logger.LogInformation("Starting database migration with {MaxRetries} retries", maxRetries);
-        
-        for (int i = 0; i < maxRetries; i++)
+        if (context.Database.IsRelational())
         {
-            try
+            // Retry logic for database connection
+            var maxRetries = 10;
+            var delay = TimeSpan.FromSeconds(5);
+        
+            logger.LogInformation("Starting database migration with {MaxRetries} retries", maxRetries);
+        
+            for (int i = 0; i < maxRetries; i++)
             {
-                await context.Database.CanConnectAsync();
-                logger.LogInformation("Database connection established successfully");
+                try
+                {
+                    await context.Database.CanConnectAsync();
+                    logger.LogInformation("Database connection established successfully");
                 
-                await context.Database.MigrateAsync();
-                logger.LogInformation("Database migrations applied successfully");
-                break;
+                    await context.Database.MigrateAsync();
+                    logger.LogInformation("Database migrations applied successfully");
+                    break;
+                }
+                catch (Exception ex) when (i < maxRetries - 1)
+                {
+                    logger.LogWarning(ex, "Database connection attempt {Attempt} of {MaxRetries} failed. Retrying in {DelaySeconds} seconds", 
+                        i + 1, maxRetries, delay.TotalSeconds);
+                    await Task.Delay(delay);
+                }
+                catch (Exception ex) when (i == maxRetries - 1)
+                {
+                    logger.LogCritical(ex, "Failed to connect to database after {MaxRetries} attempts. Application cannot start", maxRetries);
+                    throw;
+                }
             }
-            catch (Exception ex) when (i < maxRetries - 1)
-            {
-                logger.LogWarning(ex, "Database connection attempt {Attempt} of {MaxRetries} failed. Retrying in {DelaySeconds} seconds", 
-                    i + 1, maxRetries, delay.TotalSeconds);
-                await Task.Delay(delay);
-            }
-            catch (Exception ex) when (i == maxRetries - 1)
-            {
-                logger.LogCritical(ex, "Failed to connect to database after {MaxRetries} attempts. Application cannot start", maxRetries);
-                throw;
-            }
+        }
+        else
+        {
+            // Non-relational providers (the E2E tests' in-memory database) have no migrations
+            await context.Database.EnsureCreatedAsync();
         }
     }
 
