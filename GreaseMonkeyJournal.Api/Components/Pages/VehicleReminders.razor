@@ -114,12 +114,6 @@
                         
                         <h6>Add Reminder</h6>
                         <EditForm Model="newReminderModel" OnValidSubmit="AddReminderAsync">
-                            @if (addErrorMessage != null)
-                            {
-                                <div class="alert alert-danger" role="alert">
-                                    <i class="bi bi-exclamation-triangle me-2"></i>@addErrorMessage
-                                </div>
-                            }
                             <div class="row g-3">
                                 <div class="col-md-6">
                                     <label for="description" class="form-label">Description *</label>
@@ -166,9 +160,25 @@
                                         </div>
                                     }
                                 }
+                                @if (addErrorMessage != null)
+                                {
+                                    <div class="col-12">
+                                        <div class="alert alert-danger py-2 mb-0" role="alert">
+                                            <i class="bi bi-exclamation-triangle me-2"></i>@addErrorMessage
+                                        </div>
+                                    </div>
+                                }
                                 <div class="col-12">
-                                    <button type="submit" class="btn btn-primary">
-                                        <i class="bi bi-plus-circle me-2"></i>Add Reminder
+                                    <button type="submit" class="btn btn-primary" disabled="@isSaving">
+                                        @if (isSaving)
+                                        {
+                                            <span class="spinner-border spinner-border-sm me-2"></span>
+                                        }
+                                        else
+                                        {
+                                            <i class="bi bi-plus-circle me-2"></i>
+                                        }
+                                        Add Reminder
                                     </button>
                                 </div>
                             </div>
@@ -240,6 +250,7 @@
     private EditReminderDialog? editDialogComponent;
     private Reminder? selectedReminder;
     private SpeedometerType selectedSpeedometerType = SpeedometerType.None;
+    private bool isSaving;
     private object newReminderModel = new();
 
     protected override async Task OnInitializedAsync()
@@ -251,6 +262,7 @@
 
     private async Task AddReminderAsync()
     {
+        addErrorMessage = null;
         if (string.IsNullOrWhiteSpace(newDescription) || string.IsNullOrWhiteSpace(newType)) return;
         var reminder = new Reminder
         {
@@ -264,17 +276,27 @@
             RecurrenceIntervalSpeedometerUnits = vehicle?.SpeedometerType != SpeedometerType.None ? newRecurrenceIntervalSpeedometerUnits : null,
             IsCompleted = false
         };
+        isSaving = true;
         try
         {
             await ReminderService.AddReminderAsync(reminder);
+            reminders = await ReminderService.GetRemindersForVehicleAsync(VehicleId);
         }
         catch (ArgumentException ex)
         {
             addErrorMessage = ex.ParamName == null ? ex.Message : ex.Message.Replace($" (Parameter '{ex.ParamName}')", string.Empty);
             return;
         }
-        addErrorMessage = null;
-        reminders = await ReminderService.GetRemindersForVehicleAsync(VehicleId);
+        catch (Exception ex)
+        {
+            addErrorMessage = $"Could not add reminder: {ex.Message}";
+            return;
+        }
+        finally
+        {
+            isSaving = false;
+        }
+
         newDescription = string.Empty;
         newType = string.Empty;
         newDueDate = DateTime.Today.AddDays(30);
