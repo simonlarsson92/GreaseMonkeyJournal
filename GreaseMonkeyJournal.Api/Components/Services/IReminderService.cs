@@ -166,7 +166,9 @@ public interface IReminderService
     /// </summary>
     /// <param name="reminder">
     /// The <see cref="Reminder"/> entity with updated information. Must have a valid Id
-    /// that exists in the database. All properties will be updated to match the provided entity.
+    /// that exists in the database. Only Description, Type, DueDate and DueSpeedometerReading
+    /// are updated; VehicleId, IsCompleted and Id are left unchanged. The entity may be a
+    /// detached copy.
     /// </param>
     /// <returns>
     /// A task that represents the asynchronous operation. The reminder record in the database

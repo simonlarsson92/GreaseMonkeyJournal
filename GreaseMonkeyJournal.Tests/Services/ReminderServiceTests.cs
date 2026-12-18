@@ -161,6 +161,56 @@ public class ReminderServiceTests
         Assert.Equal("Oil Change - Updated", updatedReminder.Description);
         Assert.Equal("Repair", updatedReminder.Type);
     }
+
+    [Fact]
+    public async Task UpdateReminderAsync_WithDetachedCopy_UpdatesEditableFieldsOnly()
+    {
+        // Arrange
+        using var context = GetDbContext();
+        var mockLogEntryService = new Mock<ILogEntryService>();
+        var mockLogger = new Mock<ILogger<ReminderService>>();
+        IReminderService service = new ReminderService(context, mockLogEntryService.Object, mockLogger.Object);
+        var tracked = await context.Reminders.FindAsync(1);
+        Assert.NotNull(tracked);
+        var newDueDate = new DateTime(2030, 5, 1);
+        var copy = new Reminder
+        {
+            Id = 1,
+            VehicleId = 99,
+            IsCompleted = true,
+            Description = "Oil Change - Edited",
+            Type = "repair",
+            DueDate = newDueDate,
+            DueSpeedometerReading = 21000.5m
+        };
+
+        // Act
+        await service.UpdateReminderAsync(copy);
+
+        // Assert
+        var updatedReminder = await context.Reminders.FindAsync(1);
+        Assert.NotNull(updatedReminder);
+        Assert.Equal("Oil Change - Edited", updatedReminder.Description);
+        Assert.Equal("repair", updatedReminder.Type);
+        Assert.Equal(newDueDate, updatedReminder.DueDate);
+        Assert.Equal(21000.5m, updatedReminder.DueSpeedometerReading);
+        Assert.Equal(1, updatedReminder.VehicleId);
+        Assert.False(updatedReminder.IsCompleted);
+    }
+
+    [Fact]
+    public async Task UpdateReminderAsync_NonExistentId_ThrowsInvalidOperationException()
+    {
+        // Arrange
+        using var context = GetDbContext();
+        var mockLogEntryService = new Mock<ILogEntryService>();
+        var mockLogger = new Mock<ILogger<ReminderService>>();
+        IReminderService service = new ReminderService(context, mockLogEntryService.Object, mockLogger.Object);
+        var reminder = new Reminder { Id = 999, VehicleId = 1, Description = "Missing", Type = "repair", DueDate = DateTime.Today };
+
+        // Act & Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.UpdateReminderAsync(reminder));
+    }
     
     [Fact]
     public async Task DeleteReminderAsync_RemovesReminderFromDatabase()
