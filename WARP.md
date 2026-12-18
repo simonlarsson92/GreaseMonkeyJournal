@@ -151,6 +151,7 @@ Services use **Scoped** lifetime (one instance per HTTP request) to align with E
 - **Vehicle** - Vehicle information (make, model, year, VIN, odometer)
 - **LogEntry** - Maintenance records of any type from `LogEntryTypes` (linked to Vehicle via foreign key)
 - **Reminder** - Upcoming reminders of any type from `LogEntryTypes` (linked to Vehicle)
+- **VehiclePart** - Parts and consumables per vehicle: part number, supplier, last price, quantity per service with a unit (linked to Vehicle, cascade delete)
 - **LogEntryTypes** - The single list of log entry and reminder types (Repair, Maintenance, Inspection, Fuel, Tyres/Parts, Other) with labels, badge classes and the per-type cost breakdown
 
 #### DbContext
@@ -194,11 +195,12 @@ Following patterns from `.github/copilot.md`:
 ### Key Components
 
 - **Vehicles.razor** - Vehicle list/management
-- **VehicleDetails.razor** - Vehicle hub: status, upcoming reminders, recent logs, cost summary, info cards
+- **VehicleDetails.razor** - Vehicle hub: status, upcoming reminders, recent logs, cost summary, info cards, parts & consumables
 - **VehicleLog.razor** - View maintenance logs for a vehicle
 - **VehicleReminders.razor** - Manage reminders for a vehicle
 - **CreateVehicle.razor**, **EditVehicle.razor** - Vehicle CRUD
 - **AddLogEntryDialog.razor** - Add new maintenance entries
+- **VehiclePartsSection.razor** - Parts & consumables table and add/edit form, rendered on VehicleDetails
 
 ## Testing Approach
 
@@ -207,9 +209,9 @@ Uses **xUnit** with **Moq** for mocking and **Microsoft.EntityFrameworkCore.InMe
 ### Test Organization
 
 - **Service Tests** - Unit tests for business logic with mocked dependencies
-  - `VehicleServiceTests.cs`, `LogEntryServiceTests.cs`, `ReminderServiceTests.cs`
-- **Component Tests** - Blazor component tests
-  - `VehiclesTests.cs`, `CreateVehicleTests.cs`, etc.
+  - `VehicleServiceTests.cs`, `LogEntryServiceTests.cs`, `ReminderServiceTests.cs`, `VehiclePartServiceTests.cs`
+- **Component Tests** - Blazor component tests with bUnit
+  - `VehiclePartsSectionTests.cs`
 - **Integration Tests** - Dependency injection and service registration
   - `DependencyInjectionIntegrationTests.cs`
 
