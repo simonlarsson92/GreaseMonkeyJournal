@@ -35,7 +35,7 @@
                                     @foreach (var reminder in PagedReminders)
                                     {
                                         <tr class="@(IsOverdue(reminder) ? "table-danger" : IsUpcoming(reminder) ? "table-warning" : "")">
-                                            <td>@reminder.Vehicle?.Make @reminder.Vehicle?.Model (@reminder.Vehicle?.Registration)</td>
+                                            <td>@reminder.Vehicle?.Make @reminder.Vehicle?.Model @(reminder.Vehicle?.GetIdentifierParenthetical())</td>
                                             <td>
                                                 @reminder.DueDate.ToShortDateString()
                                                 @if (IsOverdue(reminder))
