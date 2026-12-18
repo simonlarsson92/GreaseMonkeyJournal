@@ -186,7 +186,7 @@
                                             <div class="list-group-item">
                                                 <div class="d-flex w-100 justify-content-between">
                                                     <h6 class="mb-1">@log.Description</h6>
-                                                    <small class="text-muted">@FormatDate(log.Date)</small>
+                                                    <small class="text-muted">@formatter.CompactDate(log.Date)</small>
                                                 </div>
                                                 <small class="text-muted">@log.Vehicle?.Year @log.Vehicle?.Make @log.Vehicle?.Model</small>
                                             </div>
@@ -224,7 +224,7 @@
                                                     </div>
                                                     <div class="text-end">
                                                         <span class="badge @(isOverdue ? "bg-danger" : "bg-secondary")">
-                                                            @(isOverdue ? "Overdue" : "Due") @FormatDateLong(reminder.DueDate)
+                                                            @(isOverdue ? "Overdue" : "Due") @formatter.CompactDate(reminder.DueDate)
                                                         </span>
                                                     </div>
                                                 </div>
@@ -261,7 +261,7 @@
     private List<Reminder> upcomingReminders = new();
     private IReadOnlyList<ChartBar> spendingBars = Array.Empty<ChartBar>();
     private decimal spendingTotal;
-    private string currencyCode = "USD";
+    private DisplayFormatter formatter = new("en-US", "USD");
 
     protected override async Task OnInitializedAsync()
     {
@@ -271,7 +271,7 @@
             .Where(l => l.Vehicle?.IsArchived != true)
             .ToList();
         allReminders = await ReminderService.GetAllRemindersWithVehicleAsync();
-        currencyCode = await UserSettingsService.GetCurrencyCodeAsync();
+        formatter = await UserSettingsService.GetDisplayFormatterAsync();
         
         // Process data for dashboard
         activeVehicles = vehicles.FilterByArchived(showArchived: false).ToList();
@@ -297,16 +297,6 @@
         spendingBars = SpendingChart.GetMonthBars(logEntries, DateTime.Today);
         spendingTotal = spendingBars.Sum(b => b.Total);
     }
-    
-    private string FormatCurrency(decimal amount) => CurrencyFormat.Format(amount, currencyCode);
 
-    private string FormatDate(DateTime? date)
-    {
-        return date?.ToString("MMM dd") ?? "N/A";
-    }
-    
-    private string FormatDateLong(DateTime date)
-    {
-        return date.ToString("MMM dd, yyyy");
-    }
+    private string FormatCurrency(decimal amount) => formatter.Currency(amount);
 }

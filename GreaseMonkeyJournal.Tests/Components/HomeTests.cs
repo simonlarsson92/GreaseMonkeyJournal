@@ -20,6 +20,7 @@ public class HomeTests : BunitContext
         reminders.Setup(s => s.GetAllRemindersWithVehicleAsync()).ReturnsAsync(reminderList ?? new List<Reminder>());
         var settings = new Mock<IUserSettingsService>();
         settings.Setup(s => s.GetCurrencyCodeAsync()).ReturnsAsync("USD");
+        settings.Setup(s => s.GetDisplayFormatterAsync()).ReturnsAsync(new DisplayFormatter("en-US", "USD"));
 
         Services.AddSingleton(vehicleService.Object);
         Services.AddSingleton(logs.Object);

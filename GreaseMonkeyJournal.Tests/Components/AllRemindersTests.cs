@@ -20,6 +20,9 @@ public class AllRemindersTests : BunitContext
             .ReturnsAsync(() => _reminders.ToList());
         Services.AddSingleton(_reminderService.Object);
         Services.AddSingleton(new Mock<IVehicleService>().Object);
+        var settings = new Mock<IUserSettingsService>();
+        settings.Setup(s => s.GetDisplayFormatterAsync()).ReturnsAsync(new DisplayFormatter("en-US", "USD"));
+        Services.AddSingleton(settings.Object);
     }
 
     private static Reminder Make(int id, string description, int daysFromToday, bool completed = false) => new()

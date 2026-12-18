@@ -21,6 +21,8 @@ Conventions: pages call services through interfaces registered in
 `Extensions/ServiceCollectionExtensions.cs`; no DbContext in pages. Schema
 changes need an EF migration (`cd GreaseMonkeyJournal.Api && dotnet ef migrations add <Name>`);
 migrations run automatically on startup.
+Display dates, numbers and currency go through `DisplayFormatter` (obtained via
+`IUserSettingsService.GetDisplayFormatterAsync()`), not inline `ToString`.
 
 - Theming: light theme values live in `:root` of `wwwroot/css/site.css`, dark
   values in `[data-bs-theme="dark"]`; light-only rule overrides are prefixed with

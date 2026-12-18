@@ -21,6 +21,7 @@ public class VehicleLogTests : BunitContext
     {
         var userSettings = new Mock<IUserSettingsService>();
         userSettings.Setup(s => s.GetCurrencyCodeAsync()).ReturnsAsync("USD");
+        userSettings.Setup(s => s.GetDisplayFormatterAsync()).ReturnsAsync(new DisplayFormatter("en-US", "USD"));
         _vehicleService.Setup(s => s.GetAllAsync()).ReturnsAsync(new List<Vehicle> { Car, Tractor });
 
         Services.AddSingleton(_logEntryService.Object);
@@ -443,7 +444,7 @@ public class VehicleLogTests : BunitContext
         Assert.Equal(2, messages.Count);
 
         Assert.Contains("Oil change", messages[0]);
-        Assert.Contains(new DateTime(2026, 3, 1).ToShortDateString(), messages[0]);
+        Assert.Contains("from 3/1/2026?", messages[0]);
         Assert.DoesNotContain("attachment", messages[0]);
 
         Assert.Contains("Brake repair", messages[1]);

@@ -149,6 +149,11 @@ The application follows a **service layer pattern** with interface-based depende
    - Served by the `GET /api/logs/export?vehicleId={id}` endpoint in `Program.cs`; omit `vehicleId` to export all vehicles
    - Used by the "Export CSV" button on the Log Entries page
 
+7. **IUserSettingsService** / **UserSettingsService**
+   - Per-browser display preferences stored in localStorage: currency (`currencyCode`) and date/number format (`dateFormat`)
+   - Falls back to defaults (`USD`, `en-US`) when JS interop isn't available (prerender)
+   - `GetDisplayFormatterAsync()` returns a `DisplayFormatter`, the single place for display formatting of dates, numbers and currency (`ShortDate`, `CompactDate`, `DateAndTime`, `Number`, `Currency`); `Currency` delegates to `Models/CurrencyFormat`, which holds the only currency-to-culture map
+
 #### Dependency Injection
 
 All services are registered using extension methods in `Extensions/ServiceCollectionExtensions.cs`:

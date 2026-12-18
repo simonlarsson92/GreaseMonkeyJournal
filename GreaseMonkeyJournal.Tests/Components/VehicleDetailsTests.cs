@@ -11,7 +11,7 @@ public class VehicleDetailsTests : BunitContext
 {
     private const int VehicleId = 1;
 
-    private void RegisterServices(List<LogEntry> entries)
+    private void RegisterServices(List<LogEntry> entries, DisplayFormatter? formatter = null)
     {
         var vehicles = new Mock<IVehicleService>();
         vehicles.Setup(s => s.GetByIdAsync(VehicleId))
@@ -26,6 +26,7 @@ public class VehicleDetailsTests : BunitContext
         reminders.Setup(s => s.GetRemindersForVehicleAsync(VehicleId)).ReturnsAsync(new List<Reminder>());
         var settings = new Mock<IUserSettingsService>();
         settings.Setup(s => s.GetCurrencyCodeAsync()).ReturnsAsync("USD");
+        settings.Setup(s => s.GetDisplayFormatterAsync()).ReturnsAsync(formatter ?? new DisplayFormatter("en-US", "USD"));
 
         Services.AddSingleton(vehicles.Object);
         Services.AddSingleton(logs.Object);
@@ -89,6 +90,20 @@ public class VehicleDetailsTests : BunitContext
 
         Assert.Empty(cut.FindAll(".spending-chart"));
         Assert.Contains("No dated entries", cut.Markup);
+    }
+
+    [Fact]
+    public void IsoFormat_ShowsEntryDatesAsIso()
+    {
+        RegisterServices(new List<LogEntry>
+        {
+            new() { Id = 1, VehicleId = VehicleId, Description = "Oil", Date = new DateTime(2024, 3, 5), Type = "maintenance", Cost = 50m }
+        }, new DisplayFormatter("ISO", "USD"));
+
+        var cut = RenderPage();
+
+        Assert.Contains("2024-03-05", cut.Markup);
+        Assert.DoesNotContain("3/5/2024", cut.Markup);
     }
 
     [Fact]

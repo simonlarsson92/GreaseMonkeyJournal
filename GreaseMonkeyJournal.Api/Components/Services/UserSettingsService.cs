@@ -16,6 +16,16 @@ public class UserSettingsService : IUserSettingsService
         "GBP",
         "SEK"
     };
+    private const string DateFormatKey = "dateFormat";
+    private const string DefaultDateFormat = "en-US";
+    private static readonly string[] SupportedDateFormats =
+    [
+        "en-US",
+        "en-GB",
+        "sv-SE",
+        "de-DE",
+        "ISO"
+    ];
 
     public UserSettingsService(IJSRuntime jsRuntime, ILogger<UserSettingsService> logger)
     {
@@ -60,4 +70,51 @@ public class UserSettingsService : IUserSettingsService
 
         await _jsRuntime.InvokeVoidAsync("localStorage.setItem", CurrencyCodeKey, normalizedCurrencyCode);
     }
+
+    public async Task<string> GetDateFormatAsync()
+    {
+        try
+        {
+            var storedDateFormat = await _jsRuntime.InvokeAsync<string?>("localStorage.getItem", DateFormatKey);
+            if (string.IsNullOrWhiteSpace(storedDateFormat))
+                return DefaultDateFormat;
+
+            return FindSupportedDateFormat(storedDateFormat) ?? DefaultDateFormat;
+        }
+        catch (JSException ex)
+        {
+            _logger.LogWarning(ex, "JavaScript interop failed while reading date format from localStorage");
+            return DefaultDateFormat;
+        }
+        catch (TaskCanceledException ex)
+        {
+            _logger.LogWarning(ex, "Date format read from localStorage was cancelled");
+            return DefaultDateFormat;
+        }
+        catch (InvalidOperationException)
+        {
+            return DefaultDateFormat;
+        }
+    }
+
+    public async Task SetDateFormatAsync(string format)
+    {
+        if (string.IsNullOrWhiteSpace(format))
+            throw new ArgumentException("Date format cannot be empty.", nameof(format));
+
+        var normalizedDateFormat = FindSupportedDateFormat(format)
+            ?? throw new ArgumentException("Unsupported date format.", nameof(format));
+
+        await _jsRuntime.InvokeVoidAsync("localStorage.setItem", DateFormatKey, normalizedDateFormat);
+    }
+
+    public async Task<DisplayFormatter> GetDisplayFormatterAsync()
+    {
+        var dateFormat = await GetDateFormatAsync();
+        var currencyCode = await GetCurrencyCodeAsync();
+        return new DisplayFormatter(dateFormat, currencyCode);
+    }
+
+    private static string? FindSupportedDateFormat(string format) =>
+        SupportedDateFormats.FirstOrDefault(f => string.Equals(f, format, StringComparison.OrdinalIgnoreCase));
 }

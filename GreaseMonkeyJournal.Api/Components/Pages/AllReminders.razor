@@ -28,7 +28,7 @@
                                        aria-current="@(isActive ? "page" : null)"
                                        href="/reminders?status=@ReminderStatusFilter.ToQueryValue(option.Status)">
                                         @option.Label
-                                        <span class="badge @(isActive ? "bg-light text-dark" : "bg-secondary") ms-1">@CountFor(option.Status)</span>
+                                        <span class="badge @(isActive ? "bg-light text-dark" : "bg-secondary") ms-1">@formatter.Number(CountFor(option.Status))</span>
                                     </a>
                                 </li>
                             }
@@ -54,7 +54,7 @@
                                         <tr class="@(ReminderStatusFilter.IsOverdue(reminder, DateTime.Today) ? "table-danger" : ReminderStatusFilter.IsDueSoon(reminder, DateTime.Today) ? "table-warning" : "")">
                                             <td>@reminder.Vehicle?.Make @reminder.Vehicle?.Model @(reminder.Vehicle?.GetIdentifierParenthetical())</td>
                                             <td>
-                                                @reminder.DueDate.ToShortDateString()
+                                                @formatter.ShortDate(reminder.DueDate)
                                                 @if (ReminderStatusFilter.IsOverdue(reminder, DateTime.Today))
                                                 {
                                                     <i class="bi bi-exclamation-triangle text-danger ms-1" title="Overdue"></i>
@@ -192,6 +192,7 @@
     [Inject] private IReminderService ReminderService { get; set; } = default!;
     [Inject] private IVehicleService VehicleService { get; set; } = default!;
     [Inject] private IJSRuntime JSRuntime { get; set; } = default!;
+    [Inject] private IUserSettingsService UserSettingsService { get; set; } = default!;
 
     [Parameter]
     [SupplyParameterFromQuery(Name = "status")]
@@ -232,9 +233,11 @@
     private Reminder? selectedReminder;
     private SpeedometerType selectedSpeedometerType = SpeedometerType.None;
     private Reminder? completingReminder;
+    private DisplayFormatter formatter = new("en-US", "USD");
 
     protected override async Task OnInitializedAsync()
     {
+        formatter = await UserSettingsService.GetDisplayFormatterAsync();
         await LoadRemindersAsync();
     }
 

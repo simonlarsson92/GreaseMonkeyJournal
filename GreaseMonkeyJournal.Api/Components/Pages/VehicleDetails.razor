@@ -118,7 +118,7 @@
                             <div class="mb-3">
                                 <div class="text-muted small">Latest reading</div>
                                 <div class="fs-5 fw-semibold">
-                                    @(latestReading.HasValue ? $"{latestReading:N0} {GetSpeedometerUnit(vehicle.SpeedometerType)}" : "No readings yet")
+                                    @(latestReading.HasValue ? $"{formatter.Number(latestReading.Value)} {GetSpeedometerUnit(vehicle.SpeedometerType)}" : "No readings yet")
                                 </div>
                             </div>
                         }
@@ -129,7 +129,7 @@
                             <div class="text-muted small">Last service</div>
                             @if (lastService != null)
                             {
-                                <div class="fw-semibold">@lastService.Date?.ToShortDateString()</div>
+                                <div class="fw-semibold">@formatter.ShortDate(lastService.Date)</div>
                                 <div>@lastService.Description</div>
                             }
                             else
@@ -164,10 +164,10 @@
                                             <div>
                                                 <div class="fw-semibold">@reminder.Description</div>
                                                 <small class="text-muted">
-                                                    Due @reminder.DueDate.ToShortDateString()
+                                                    Due @formatter.ShortDate(reminder.DueDate)
                                                     @if (reminder.DueSpeedometerReading.HasValue && vehicle.SpeedometerType != SpeedometerType.None)
                                                     {
-                                                        <text> or at @($"{reminder.DueSpeedometerReading:N0} {GetSpeedometerUnit(vehicle.SpeedometerType)}")</text>
+                                                        <text> or at @($"{formatter.Number(reminder.DueSpeedometerReading.Value)} {GetSpeedometerUnit(vehicle.SpeedometerType)}")</text>
                                                     }
                                                 </small>
                                             </div>
@@ -211,7 +211,7 @@
                                             <div>
                                                 <div class="fw-semibold">@entry.Description</div>
                                                 <small class="text-muted">
-                                                    @(entry.Date?.ToShortDateString() ?? "N/A")
+                                                    @formatter.ShortDate(entry.Date)
                                                     <span class="badge ms-1 @LogEntryTypes.GetBadgeClass(entry.Type)">@LogEntryTypes.GetLabel(entry.Type)</span>
                                                 </small>
                                             </div>
@@ -245,7 +245,7 @@
                             <div class="row g-3 mb-4">
                                 <div class="col-6 col-md-3">
                                     <div class="text-muted small">Total Cost</div>
-                                    <div class="fs-5 fw-semibold">@FormatCurrency(TotalCost)</div>
+                                    <div class="fs-5 fw-semibold">@formatter.Currency(TotalCost)</div>
                                 </div>
                                 @foreach (var typeCost in CostByType)
                                 {
@@ -465,7 +465,7 @@
     private string successMessage = "";
     private bool isSavingCard;
     private string cardError = string.Empty;
-    private string currencyCode = "USD";
+    private DisplayFormatter formatter = new("en-US", "USD");
     private bool showMonthChart = false;
 
     private bool IsEditing => editModel.Id > 0;
@@ -483,11 +483,11 @@
             logEntries = await LogEntryService.GetByVehicleIdAsync(VehicleId);
             reminders = await ReminderService.GetRemindersForVehicleAsync(VehicleId);
         }
-        currencyCode = await UserSettingsService.GetCurrencyCodeAsync();
+        formatter = await UserSettingsService.GetDisplayFormatterAsync();
         isLoading = false;
     }
 
-    private string FormatCurrency(decimal amount) => CurrencyFormat.Format(amount, currencyCode);
+    private string FormatCurrency(decimal amount) => formatter.Currency(amount);
 
     private async Task ToggleArchived()
     {
