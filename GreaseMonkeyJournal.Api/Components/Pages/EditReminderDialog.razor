@@ -68,6 +68,9 @@
 
     public async Task ShowModal()
     {
+        // Start from the saved values, so edits discarded with Escape or a backdrop click don't reappear
+        CopyFromReminder();
+        StateHasChanged();
         await JSRuntime.InvokeVoidAsync("eval", "new bootstrap.Modal(document.getElementById('editReminderModal')).show()");
     }
 
@@ -94,6 +97,14 @@
     {
         // Only copy when a different reminder is passed, so a parent re-render keeps unsaved edits
         if (Reminder is not null && !ReferenceEquals(Reminder, sourceReminder))
+        {
+            CopyFromReminder();
+        }
+    }
+
+    private void CopyFromReminder()
+    {
+        if (Reminder is not null)
         {
             sourceReminder = Reminder;
             reminder = new Reminder

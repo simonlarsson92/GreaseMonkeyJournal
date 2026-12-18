@@ -107,6 +107,23 @@ public class EditReminderDialogTests : BunitContext
     }
 
     [Fact]
+    public async Task ShowModal_AfterDiscardedEdit_ResetsFieldsFromReminder()
+    {
+        var reminder = CreateReminder();
+        var cut = Render<EditReminderDialog>(p => p
+            .Add(d => d.Reminder, reminder)
+            .Add(d => d.SpeedometerType, SpeedometerType.KM));
+
+        // Edit, then dismiss without Cancel (Escape or backdrop click), then reopen the same reminder
+        cut.Find("#editDescription").Change("Discarded edit");
+        cut.Find("#editDueReading").Change("1");
+        await cut.InvokeAsync(() => cut.Instance.ShowModal());
+
+        Assert.Equal("Oil Change", cut.Find("#editDescription").GetAttribute("value"));
+        Assert.Equal(20000m, decimal.Parse(cut.Find("#editDueReading").GetAttribute("value")!, System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
     public void Submit_WithBlankDescription_DoesNotInvokeOnReminderSaved()
     {
         var savedCount = 0;
