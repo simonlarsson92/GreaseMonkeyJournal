@@ -74,8 +74,23 @@
                                 </div>
                             }
 
-                            <button type="submit" class="btn btn-primary w-100">
-                                <i class="bi bi-plus-circle me-2"></i>Create Reminder
+                            @if (!string.IsNullOrEmpty(errorMessage))
+                            {
+                                <div class="alert alert-danger py-2 mb-3">
+                                    <i class="bi bi-exclamation-triangle me-2"></i>@errorMessage
+                                </div>
+                            }
+
+                            <button type="submit" class="btn btn-primary w-100" disabled="@isSaving">
+                                @if (isSaving)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-2"></span>
+                                }
+                                else
+                                {
+                                    <i class="bi bi-plus-circle me-2"></i>
+                                }
+                                Create Reminder
                             </button>
                         </EditForm>
                     }
@@ -84,22 +99,6 @@
         </div>
     </div>
 </div>
-
-@if (showSuccessMessage)
-{
-    <div class="position-fixed top-0 end-0 p-3" style="z-index: 11">
-        <div class="toast show" role="alert">
-            <div class="toast-header bg-success text-white">
-                <i class="bi bi-check-circle me-2"></i>
-                <strong class="me-auto">Success</strong>
-                <button type="button" class="btn-close btn-close-white" @onclick="() => showSuccessMessage = false"></button>
-            </div>
-            <div class="toast-body">
-                Reminder created successfully!
-            </div>
-        </div>
-    </div>
-}
 
 @code {
     [SupplyParameterFromQuery(Name = "vehicleId")] public string? VehicleIdQuery { get; set; }
@@ -111,7 +110,8 @@
     private List<Vehicle> vehicles = new();
     private Vehicle? selectedVehicle;
     private bool isLoading = true;
-    private bool showSuccessMessage = false;
+    private bool isSaving;
+    private string errorMessage = string.Empty;
 
     protected override async Task OnInitializedAsync()
     {
@@ -132,21 +132,27 @@
 
     private async Task CreateReminderHandler()
     {
+        errorMessage = string.Empty;
         if (reminder.VehicleId == 0)
         {
             return;
         }
 
-        reminder.IsCompleted = false;
-        await ReminderService.AddReminderAsync(reminder);
-        showSuccessMessage = true;
-        reminder = new() { DueDate = DateTime.Today.AddDays(30) };
-        selectedVehicle = null;
-        StateHasChanged();
-
-        await Task.Delay(3000);
-        showSuccessMessage = false;
-        StateHasChanged();
+        isSaving = true;
+        try
+        {
+            reminder.IsCompleted = false;
+            await ReminderService.AddReminderAsync(reminder);
+            NavigationManager.NavigateTo("/reminders");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Could not create reminder: {ex.Message}";
+        }
+        finally
+        {
+            isSaving = false;
+        }
     }
 
     private string GetSpeedometerLabel(SpeedometerType speedometerType)
