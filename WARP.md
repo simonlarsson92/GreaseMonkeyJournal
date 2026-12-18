@@ -121,7 +121,8 @@ The application follows a **service layer pattern** with interface-based depende
 
 1. **IVehicleService** / **VehicleService**
    - Manages CRUD operations for vehicles
-   - Methods: `GetAllAsync()`, `GetByIdAsync()`, `AddAsync()`, `UpdateAsync()`, `DeleteAsync()`
+   - Methods: `GetAllAsync()`, `GetActiveAsync()`, `GetByIdAsync()`, `AddAsync()`, `UpdateAsync()`, `SetArchivedAsync()`, `DeleteAsync()`
+   - `GetAllAsync()` includes archived vehicles; `GetActiveAsync()` returns only non-archived ones
 
 2. **ILogEntryService** / **LogEntryService**
    - Handles maintenance log entries
@@ -148,7 +149,7 @@ Services use **Scoped** lifetime (one instance per HTTP request) to align with E
 
 #### Core Models
 
-- **Vehicle** - Vehicle information (make, model, year, VIN, odometer)
+- **Vehicle** - Vehicle information (make, model, year, VIN, odometer). Its `IsArchived` flag hides a sold or retired vehicle from everyday views (dashboard, vehicle dropdowns, all-reminders page, reminder emails) while keeping its logs and reminders
 - **LogEntry** - Maintenance records of any type from `LogEntryTypes` (linked to Vehicle via foreign key)
 - **Reminder** - Upcoming reminders of any type from `LogEntryTypes` (linked to Vehicle)
 - **LogEntryTypes** - The single list of log entry and reminder types (Repair, Maintenance, Inspection, Fuel, Tyres/Parts, Other) with labels, badge classes and the per-type cost breakdown
