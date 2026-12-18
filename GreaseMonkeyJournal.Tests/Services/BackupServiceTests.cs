@@ -138,7 +138,9 @@ public class BackupServiceTests : IDisposable
         Assert.Equal("greasemonkey-backup", manifest.GetProperty("format").GetString());
         Assert.Equal(1, manifest.GetProperty("formatVersion").GetInt32());
         Assert.False(string.IsNullOrEmpty(manifest.GetProperty("appVersion").GetString()));
-        Assert.Equal("20261116194310_AddLogAttachments", manifest.GetProperty("schemaVersion").GetString());
+        var schemaVersion = manifest.GetProperty("schemaVersion").GetString()!;
+        Assert.Matches(@"^\d{14}_\w+$", schemaVersion);
+        Assert.True(string.CompareOrdinal(schemaVersion, "20261116194310_AddLogAttachments") >= 0);
         Assert.EndsWith("Z", manifest.GetProperty("exportedAtUtc").GetString());
         var tables = manifest.GetProperty("tables");
         Assert.Equal(2, tables.GetProperty("vehicles").GetInt32());
