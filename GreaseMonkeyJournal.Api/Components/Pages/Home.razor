@@ -66,7 +66,7 @@
 
                 <!-- Summary Cards -->
                 <div class="row mb-4">
-                    <div class="col-md-4 mb-3">
+                    <div class="col-md-3 mb-3">
                         <div class="card text-center">
                             <div class="card-body">
                                 <i class="bi bi-car-front text-primary" style="font-size: 2.5rem;"></i>
@@ -76,7 +76,7 @@
                             </div>
                         </div>
                     </div>
-                    <div class="col-md-4 mb-3">
+                    <div class="col-md-3 mb-3">
                         <div class="card text-center">
                             <div class="card-body">
                                 <i class="bi bi-journal-text text-success" style="font-size: 2.5rem;"></i>
@@ -85,13 +85,23 @@
                             </div>
                         </div>
                     </div>
-                    <div class="col-md-4 mb-3">
+                    <div class="col-md-3 mb-3">
                         <div class="card text-center">
                             <div class="card-body">
                                 <i class="bi bi-bell text-warning" style="font-size: 2.5rem;"></i>
                                 <h3 class="mt-2">@activeReminders.Count</h3>
                                 <p class="text-muted mb-0">Active Reminders</p>
                                 <a href="/reminders" class="btn btn-sm btn-outline-warning mt-2">View All</a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <div class="card text-center @(overdueReminders.Count > 0 ? "border-danger" : "")">
+                            <div class="card-body">
+                                <i class="bi bi-exclamation-triangle @(overdueReminders.Count > 0 ? "text-danger" : "text-muted")" style="font-size: 2.5rem;"></i>
+                                <h3 class="mt-2 @(overdueReminders.Count > 0 ? "text-danger" : "")">@overdueReminders.Count</h3>
+                                <p class="text-muted mb-0">Overdue</p>
+                                <a href="/reminders?status=overdue" class="btn btn-sm @(overdueReminders.Count > 0 ? "btn-outline-danger" : "btn-outline-secondary") mt-2">View Overdue</a>
                             </div>
                         </div>
                     </div>
@@ -205,7 +215,7 @@
                                     <div class="list-group list-group-flush">
                                         @foreach (var reminder in upcomingReminders)
                                         {
-                                            var isOverdue = reminder.DueDate < DateTime.Today;
+                                            var isOverdue = ReminderStatusFilter.IsOverdue(reminder, DateTime.Today);
                                             <a href="/vehicle/@reminder.VehicleId/reminders" class="list-group-item list-group-item-action @(isOverdue ? "list-group-item-danger" : "")">
                                                 <div class="d-flex w-100 justify-content-between align-items-center">
                                                     <div>
@@ -247,6 +257,7 @@
     private List<LogEntry> recentLogEntries = new();
     private List<Reminder> allReminders = new();
     private List<Reminder> activeReminders = new();
+    private List<Reminder> overdueReminders = new();
     private List<Reminder> upcomingReminders = new();
     private IReadOnlyList<ChartBar> spendingBars = Array.Empty<ChartBar>();
     private decimal spendingTotal;
@@ -272,6 +283,10 @@
         
         activeReminders = allReminders
             .Where(r => !r.IsCompleted)
+            .ToList();
+        
+        overdueReminders = allReminders
+            .Where(r => ReminderStatusFilter.IsOverdue(r, DateTime.Today))
             .ToList();
         
         upcomingReminders = activeReminders

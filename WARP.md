@@ -214,10 +214,11 @@ Following patterns from `.github/copilot.md`:
 ### Key Components
 
 - **Vehicles.razor** - Vehicle list/management
-- **Home.razor** - Dashboard: summary cards, a Spending card (last 12 months fleet total and bar chart), vehicles, recent maintenance, reminders
+- **Home.razor** - Dashboard: summary cards (including an Overdue card linking to `/reminders?status=overdue`), a Spending card (last 12 months fleet total and bar chart), vehicles, recent maintenance, reminders
 - **VehicleDetails.razor** - Vehicle hub: status, upcoming reminders, recent logs, cost summary with a Year/Month spending chart, info cards, parts & consumables
 - **VehicleLog.razor** - Lists log entries for one vehicle or all vehicles, with sorting, paging and filtering (vehicle, type, date range, text search)
 - **VehicleReminders.razor** - Manage reminders for a vehicle
+- **AllReminders.razor** (`/reminders`) - Reminders across all vehicles, with a status filter in the URL: `?status=overdue`, `due-soon`, `pending` (default), `completed` or `all`. Overdue/due-soon rules live in `Models/ReminderStatusFilter.cs`, shared with the dashboard
 - **CreateVehicle.razor**, **EditVehicle.razor** - Vehicle CRUD
 - **AddLogEntryDialog.razor** - Add new maintenance entries
 - **EditReminderDialog.razor** - Modal for editing a reminder, used by AllReminders.razor and VehicleReminders.razor
@@ -233,6 +234,8 @@ Uses **xUnit** with **Moq** for mocking and **Microsoft.EntityFrameworkCore.InMe
 
 - **Service Tests** - Unit tests for business logic with mocked dependencies
   - `VehicleServiceTests.cs`, `LogEntryServiceTests.cs`, `ReminderServiceTests.cs`, `VehiclePartServiceTests.cs`
+- **Model Tests** - Plain xUnit tests for model helpers
+  - `Models/ReminderStatusFilterTests.cs`
 - **Component Tests** - Blazor component tests using bUnit, with services mocked via Moq
   - `AllRemindersTests.cs`, `CreateReminderTests.cs`, `CreateVehicleTests.cs`, `HomeTests.cs`, `NavMenuTests.cs`, `VehicleLogTests.cs`, `CompleteReminderDialogTests.cs`, `EditReminderDialogTests.cs`, `SpendingBarChartTests.cs`, `VehicleDetailsTests.cs`, `VehiclePartsSectionTests.cs`
 - **Integration Tests** - Dependency injection and service registration
