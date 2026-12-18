@@ -193,6 +193,7 @@ Following patterns from `.github/copilot.md`:
 ### Key Components
 
 - **Vehicles.razor** - Vehicle list/management
+- **VehicleDetails.razor** - Vehicle hub: status, upcoming reminders, recent logs, cost summary, info cards
 - **VehicleLog.razor** - View maintenance logs for a vehicle
 - **VehicleReminders.razor** - Manage reminders for a vehicle
 - **CreateVehicle.razor**, **EditVehicle.razor** - Vehicle CRUD
