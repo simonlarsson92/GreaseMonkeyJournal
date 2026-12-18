@@ -20,7 +20,7 @@ public class CreateReminderTests : BunitContext
     private IRenderedComponent<CreateReminder> RenderWithVehicle(Vehicle vehicle)
     {
         var vehicleService = new Mock<IVehicleService>();
-        vehicleService.Setup(s => s.GetAllAsync()).ReturnsAsync(new List<Vehicle> { vehicle });
+        vehicleService.Setup(s => s.GetActiveAsync()).ReturnsAsync(new List<Vehicle> { vehicle });
 
         Services.AddSingleton(vehicleService.Object);
 

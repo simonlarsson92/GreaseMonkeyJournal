@@ -70,7 +70,7 @@
                         <div class="card text-center">
                             <div class="card-body">
                                 <i class="bi bi-car-front text-primary" style="font-size: 2.5rem;"></i>
-                                <h3 class="mt-2">@vehicles.Count</h3>
+                                <h3 class="mt-2">@activeVehicles.Count</h3>
                                 <p class="text-muted mb-0">Total Vehicles</p>
                                 <a href="/vehicles" class="btn btn-sm btn-outline-primary mt-2">View All</a>
                             </div>
@@ -130,10 +130,10 @@
                                 <h5 class="mb-0">My Vehicles</h5>
                             </div>
                             <div class="card-body">
-                                @if (vehicles.Any())
+                                @if (activeVehicles.Any())
                                 {
                                     <div class="list-group list-group-flush">
-                                        @foreach (var vehicle in vehicles.Take(5))
+                                        @foreach (var vehicle in activeVehicles.Take(5))
                                         {
                                             <a href="/vehicle/@vehicle.Id" class="list-group-item list-group-item-action">
                                                 <div class="d-flex w-100 justify-content-between align-items-center">
@@ -146,12 +146,16 @@
                                             </a>
                                         }
                                     </div>
-                                    @if (vehicles.Count > 5)
+                                    @if (activeVehicles.Count > 5)
                                     {
                                         <div class="text-center mt-3">
                                             <a href="/vehicles" class="btn btn-sm btn-outline-primary">View All Vehicles</a>
                                         </div>
                                     }
+                                }
+                                else
+                                {
+                                    <p class="text-muted text-center mb-0">No active vehicles. <a href="/vehicles">View all vehicles</a></p>
                                 }
                             </div>
                         </div>
@@ -238,6 +242,7 @@
     [Inject] private IUserSettingsService UserSettingsService { get; set; } = default!;
     
     private List<Vehicle> vehicles = new();
+    private List<Vehicle> activeVehicles = new();
     private List<LogEntry> logEntries = new();
     private List<LogEntry> recentLogEntries = new();
     private List<Reminder> allReminders = new();
@@ -249,13 +254,17 @@
 
     protected override async Task OnInitializedAsync()
     {
-        // Load all data
+        // Load all data; archived vehicles only count towards showing the welcome banner
         vehicles = await VehicleService.GetAllAsync();
-        logEntries = await LogEntryService.GetAllAsync();
+        logEntries = (await LogEntryService.GetAllAsync())
+            .Where(l => l.Vehicle?.IsArchived != true)
+            .ToList();
         allReminders = await ReminderService.GetAllRemindersWithVehicleAsync();
         currencyCode = await UserSettingsService.GetCurrencyCodeAsync();
         
         // Process data for dashboard
+        activeVehicles = vehicles.FilterByArchived(showArchived: false).ToList();
+
         recentLogEntries = logEntries
             .OrderByDescending(l => l.Date)
             .Take(5)

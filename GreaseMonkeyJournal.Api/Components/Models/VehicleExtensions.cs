@@ -36,4 +36,11 @@ public static class VehicleExtensions
         var identifier = vehicle.GetIdentifier();
         return string.IsNullOrWhiteSpace(identifier) ? string.Empty : $"({identifier})";
     }
+
+    /// <summary>
+    /// Filters a vehicle list for the "Show archived" toggle: only active vehicles when
+    /// <paramref name="showArchived"/> is false, every vehicle when it is true.
+    /// </summary>
+    public static IEnumerable<Vehicle> FilterByArchived(this IEnumerable<Vehicle> vehicles, bool showArchived) =>
+        showArchived ? vehicles : vehicles.Where(v => !v.IsArchived);
 }
