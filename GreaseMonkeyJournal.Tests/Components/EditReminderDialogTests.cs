@@ -37,6 +37,17 @@ public class EditReminderDialogTests : BunitContext
     }
 
     [Fact]
+    public void Render_TypeOptionsMatchAddForm()
+    {
+        var cut = Render<EditReminderDialog>(p => p
+            .Add(d => d.Reminder, CreateReminder())
+            .Add(d => d.SpeedometerType, SpeedometerType.KM));
+
+        var values = cut.FindAll("#editType option").Select(o => o.GetAttribute("value")).ToList();
+        Assert.Equal(new[] { "" }.Concat(LogEntryTypes.All.Select(t => t.Value)), values);
+    }
+
+    [Fact]
     public void Render_KmVehicle_ShowsDueKilometersField()
     {
         var cut = Render<EditReminderDialog>(p => p

@@ -23,8 +23,10 @@
                         <label for="editType" class="form-label">Type *</label>
                         <select id="editType" class="form-select" @bind="reminder.Type" required>
                             <option value="">Select type...</option>
-                            <option value="repair">Repair</option>
-                            <option value="maintenance">Maintenance</option>
+                            @foreach (var type in LogEntryTypes.All)
+                            {
+                                <option value="@type.Value">@type.Label</option>
+                            }
                         </select>
                     </div>
 
