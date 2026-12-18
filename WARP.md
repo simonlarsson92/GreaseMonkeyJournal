@@ -131,7 +131,13 @@ The application follows a **service layer pattern** with interface-based depende
 3. **IReminderService** / **ReminderService**
    - Manages maintenance reminders
    - Has dependency on `ILogEntryService` for completing reminders
-   - Special method: `CompleteReminderAsync()` marks reminder complete and creates log entry
+   - Special method: `CompleteReminderAsync(reminderId, ReminderCompletion)` takes a request object (log description, date, cost, reading, notes, and whether to schedule the next reminder with its due date and reading). In one transaction it marks the reminder complete, creates the log entry with the reminder's type, and optionally adds the next reminder, copying its recurrence settings
+   - Reminders can be recurring (`IsRecurring`, `RecurrenceIntervalDays`, `RecurrenceIntervalSpeedometerUnits`); `AddReminderAsync` requires at least one positive interval for recurring reminders and clears the intervals otherwise. Notifications still use `DueDate` only
+   - `UpdateReminderAsync()` edits description, type, due date and due reading only (never vehicle, completed status or Id)
+
+4. **IBackupService** / **BackupService**
+   - Read-only export of every table (as JSON) plus attachment files into one streamed zip with a `manifest.json`
+   - Exposed as `GET /api/backup` in `Program.cs` (the Settings → Backup "Download backup" link)
 
 4. **ILogAttachmentService** / **LogAttachmentService**
    - Stores log entry attachment files under `uploads/` in the content root
@@ -154,8 +160,11 @@ Services use **Scoped** lifetime (one instance per HTTP request) to align with E
 #### Core Models
 
 - **Vehicle** - Vehicle information (make, model, year, VIN, odometer)
-- **LogEntry** - Maintenance records (linked to Vehicle via foreign key)
-- **Reminder** - Upcoming maintenance reminders (linked to Vehicle)
+- **LogEntry** - Maintenance records of any type from `LogEntryTypes` (linked to Vehicle via foreign key)
+- **Reminder** - Upcoming reminders of any type from `LogEntryTypes` (linked to Vehicle)
+- **LogEntryTypes** - The single list of log entry and reminder types (Repair, Maintenance, Inspection, Fuel, Tyres/Parts, Other) with labels, badge classes and the per-type cost breakdown
+- **SpendingChart** - Pure helper that groups dated log entry costs into chart bars (`ChartBar`): one per year, or the last 12 months, each split by type
+- **CurrencyFormat** - Formats amounts in the user's currency (currency code mapped to a culture, en-US fallback)
 
 #### DbContext
 
@@ -198,21 +207,26 @@ Following patterns from `.github/copilot.md`:
 ### Key Components
 
 - **Vehicles.razor** - Vehicle list/management
-- **VehicleLog.razor** - View maintenance logs for a vehicle
+- **Home.razor** - Dashboard: summary cards, a Spending card (last 12 months fleet total and bar chart), vehicles, recent maintenance, reminders
+- **VehicleDetails.razor** - Vehicle hub: status, upcoming reminders, recent logs, cost summary with a Year/Month spending chart, info cards
+- **VehicleLog.razor** - Lists log entries for one vehicle or all vehicles, with sorting, paging and filtering (vehicle, type, date range, text search)
 - **VehicleReminders.razor** - Manage reminders for a vehicle
 - **CreateVehicle.razor**, **EditVehicle.razor** - Vehicle CRUD
 - **AddLogEntryDialog.razor** - Add new maintenance entries
+- **EditReminderDialog.razor** - Modal for editing a reminder, used by AllReminders.razor and VehicleReminders.razor
+- **CompleteReminderDialog.razor** - "Complete reminder" modal used by AllReminders and VehicleReminders; records the log entry's date, cost, reading and notes and suggests the next due date/reading from the reminder's recurrence intervals
+- **SpendingBarChart.razor** - Plain HTML/CSS stacked bar chart of `ChartBar`s, coloured by type badge class (no JS)
 
 ## Testing Approach
 
-Uses **xUnit** with **Moq** for mocking and **Microsoft.EntityFrameworkCore.InMemory** for database tests.
+Uses **xUnit** with **Moq** for mocking and **Microsoft.EntityFrameworkCore.InMemory** for database tests. Component tests use **bUnit**.
 
 ### Test Organization
 
 - **Service Tests** - Unit tests for business logic with mocked dependencies
   - `VehicleServiceTests.cs`, `LogEntryServiceTests.cs`, `ReminderServiceTests.cs`
-- **Component Tests** - Blazor component tests
-  - `VehiclesTests.cs`, `CreateVehicleTests.cs`, etc.
+- **Component Tests** - Blazor component tests using bUnit, with services mocked via Moq
+  - `AllRemindersTests.cs`, `CreateReminderTests.cs`, `CreateVehicleTests.cs`, `HomeTests.cs`, `NavMenuTests.cs`, `VehicleLogTests.cs`, `CompleteReminderDialogTests.cs`, `EditReminderDialogTests.cs`, `SpendingBarChartTests.cs`, `VehicleDetailsTests.cs`
 - **Integration Tests** - Dependency injection and service registration
   - `DependencyInjectionIntegrationTests.cs`
 
@@ -224,6 +238,62 @@ Services are tested in isolation using mocked dependencies:
 var mockLogEntryService = new Mock<ILogEntryService>();
 mockLogEntryService.Setup(x => x.AddAsync(It.IsAny<LogEntry>())).Returns(Task.CompletedTask);
 var service = new ReminderService(context, mockLogEntryService.Object);
+```
+
+### End-to-End Tests (Playwright)
+
+`GreaseMonkeyJournal.E2ETests/` drives the real Blazor Server app in headless Chromium
+with **Microsoft.Playwright**. The tests are opt-in: each uses `[E2EFact]`, which skips
+the test unless `RUN_E2E_TESTS=1` is set, and the fixtures start nothing when it is not.
+So `dotnet test GreaseMonkeyJournal.sln` reports them as skipped and needs no browser.
+
+```bash
+dotnet build GreaseMonkeyJournal.sln --configuration Release
+pwsh GreaseMonkeyJournal.E2ETests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium  # once
+RUN_E2E_TESTS=1 dotnet test GreaseMonkeyJournal.E2ETests --configuration Release
+```
+
+CI runs them in the `e2e` job of `.github/workflows/build-and-test.yml`.
+
+**Fixtures** (`Infrastructure/`), shared per test class through `E2ETestBase`:
+
+- `AppHostFixture` starts the real app (`Program`) with `WebApplicationFactory<Program>`
+  on Kestrel at a free loopback port (`BaseUrl`). It swaps the MariaDB `VehicleLogDbContext`
+  for an EF in-memory database named uniquely per fixture, so every test class starts with
+  clean data, and removes `ReminderNotificationBackgroundService`. On a non-relational
+  provider `Program.cs` calls `EnsureCreatedAsync()` instead of migrating. Seed data through
+  the app's services: `await App.SeedAsync<IVehicleService>(s => s.AddAsync(vehicle))`.
+- `BrowserFixture` launches one Playwright instance and one headless Chromium per class.
+- `E2ETestBase.RunAsync` gives each test a fresh browser context and page with tracing on.
+
+**Helpers** (`BlazorPageExtensions`):
+
+- `GotoBlazorAsync(path)` navigates and waits until the Blazor circuit is interactive
+  (the first render batch arrives over the `_blazor` WebSocket). Clicks before that are lost.
+- `FillFieldAsync(selector, value)` sets an input or select so `@bind` (onchange) sees it.
+- `SubmitAndWaitForAsync(submitSelector, locator)` / `SubmitAndWaitForTextAsync(submitSelector, text)`
+  click a submit button and wait for the expected element or text.
+
+**Failures** write `<Class>.<Test>.zip` (Playwright trace) and `<Class>.<Test>.png` to
+`GreaseMonkeyJournal.E2ETests/bin/Release/net10.0/playwright-artifacts/`; CI uploads that
+folder as the `playwright-artifacts` artifact. Open a trace at https://trace.playwright.dev.
+
+Example of a new test:
+
+```csharp
+public class EditVehicleTests(AppHostFixture app, BrowserFixture browser) : E2ETestBase(app, browser)
+{
+    [E2EFact]
+    public Task Editing_a_vehicle_updates_the_list() => RunAsync(async page =>
+    {
+        var vehicle = new Vehicle { Make = "Volvo", Model = "240", Year = 1988, Registration = "ABC123" };
+        await App.SeedAsync<IVehicleService>(s => s.AddAsync(vehicle));
+
+        await page.GotoBlazorAsync($"/edit-vehicle/{vehicle.Id}");
+        await page.FillFieldAsync("#model", "245");
+        await page.SubmitAndWaitForTextAsync("form button[type=submit]", "Vehicle updated successfully!");
+    });
+}
 ```
 
 ## Coding Standards
@@ -256,7 +326,7 @@ The application includes retry logic in `Program.cs` (10 retries with 5-second d
 
 ### Service Relationship
 
-`ReminderService` depends on `ILogEntryService` - when completing a reminder, it creates a corresponding log entry. This dependency is injected through the constructor.
+`ReminderService` depends on `ILogEntryService` - when completing a reminder, it creates a corresponding log entry and, for recurring reminders, the next reminder with the same recurrence. This dependency is injected through the constructor.
 
 ### Security
 

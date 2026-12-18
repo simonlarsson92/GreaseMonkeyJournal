@@ -12,8 +12,8 @@
         <div class="col-12">
             <div class="card">
                 <div class="card-header">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <h5 class="card-title mb-0">Log Entries</h5>
+                    <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
+                        <h5 class="card-title mb-0">Log Entries@(vehicle != null ? $" for {vehicle.Make} {vehicle.Model} {vehicle.GetIdentifierParenthetical()}".TrimEnd() : "")</h5>
                         <button type="button" class="btn btn-primary" @onclick="ShowAddDialog">
                             <i class="bi bi-plus-circle me-2"></i>Add Log Entry
                         </button>
@@ -21,6 +21,52 @@
                 </div>
                 <div class="card-body">
                     @if (logEntries.Any())
+                    {
+                        <div class="row g-2 align-items-end mb-3">
+                            @if (!IsSingleMode)
+                            {
+                                <div class="col-12 col-sm-6 col-xl">
+                                    <label for="filter-vehicle" class="form-label">Vehicle</label>
+                                    <select id="filter-vehicle" class="form-select" @bind="filterVehicleId" @bind:after="ResetPage">
+                                        <option value="">All vehicles</option>
+                                        @foreach (var vehicle in vehicles)
+                                        {
+                                            <option value="@vehicle.Id">@vehicle.Make @vehicle.Model @vehicle.GetIdentifierParenthetical()</option>
+                                        }
+                                    </select>
+                                </div>
+                            }
+                            <div class="col-12 col-sm-6 col-xl">
+                                <label for="filter-type" class="form-label">Type</label>
+                                <select id="filter-type" class="form-select" @bind="filterType" @bind:after="ResetPage">
+                                    <option value="">All types</option>
+                                    @foreach (var type in LogEntryTypes.All)
+                                    {
+                                        <option value="@type.Value">@type.Label</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-12 col-sm-6 col-xl">
+                                <label for="filter-from" class="form-label">From</label>
+                                <input id="filter-from" type="date" class="form-control" @bind="filterFrom" @bind:after="ResetPage" />
+                            </div>
+                            <div class="col-12 col-sm-6 col-xl">
+                                <label for="filter-to" class="form-label">To</label>
+                                <input id="filter-to" type="date" class="form-control" @bind="filterTo" @bind:after="ResetPage" />
+                            </div>
+                            <div class="col-12 col-sm-6 col-xl">
+                                <label for="filter-search" class="form-label">Search</label>
+                                <input id="filter-search" type="search" class="form-control" placeholder="Description or notes"
+                                       @bind="searchText" @bind:event="oninput" @bind:after="ResetPage" />
+                            </div>
+                            <div class="col-12 col-sm-auto">
+                                <button type="button" class="btn btn-outline-secondary" @onclick="ClearFilters">
+                                    <i class="bi bi-x-circle me-1"></i>Clear filters
+                                </button>
+                            </div>
+                        </div>
+                    }
+                    @if (filteredEntries.Any())
                     {
                         <div class="table-responsive">
                             <table class="table table-hover">
@@ -45,8 +91,8 @@
                                             <td>@entry.Vehicle?.Make @entry.Vehicle?.Model @(entry.Vehicle?.GetIdentifierParenthetical())</td>
                                             <td>@entry.Description</td>
                                             <td>
-                                                <span class="badge @(entry.Type == "repair" ? "bg-warning" : "bg-success")">
-                                                    @entry.Type
+                                                <span class="badge @LogEntryTypes.GetBadgeClass(entry.Type)">
+                                                    @LogEntryTypes.GetLabel(entry.Type)
                                                 </span>
                                             </td>
                                             <td>@FormatCurrency(entry.Cost)</td>
@@ -79,7 +125,7 @@
                         {
                             <div class="d-flex justify-content-between align-items-center mt-3">
                                 <small class="text-muted">
-                                    Showing @PageStart&ndash;@PageEnd of @logEntries.Count() entries
+                                    Showing @PageStart&ndash;@PageEnd of @filteredEntries.Count() entries
                                 </small>
                                 <nav aria-label="Log entries pagination">
                                     <ul class="pagination pagination-sm mb-0">
@@ -96,6 +142,13 @@
                                 </nav>
                             </div>
                         }
+                    }
+                    else if (logEntries.Any())
+                    {
+                        <div class="alert alert-info" role="alert">
+                            <i class="bi bi-info-circle me-2"></i>
+                            No entries match the current filters
+                        </div>
                     }
                     else
                     {
@@ -135,7 +188,15 @@
                         {
                             <li class="list-group-item px-0">
                                 <a href="/api/attachments/@att.Id" target="_blank" class="d-flex align-items-center gap-2">
-                                    <i class="bi @GetAttachmentIcon(att.ContentType)"></i>
+                                    @if (att.ContentType.StartsWith("image/") && !failedThumbnailIds.Contains(att.Id))
+                                    {
+                                        var attachmentId = att.Id;
+                                        <img src="/api/attachments/@att.Id" alt="@att.FileName" loading="lazy" width="48" height="48" class="attachment-thumb" @onerror="() => failedThumbnailIds.Add(attachmentId)" />
+                                    }
+                                    else
+                                    {
+                                        <i class="bi @GetAttachmentIcon(att.ContentType)"></i>
+                                    }
                                     <span class="text-truncate">@att.FileName</span>
                                     <small class="text-muted ms-auto text-nowrap">@FormatFileSize(att.FileSizeBytes)</small>
                                 </a>
@@ -180,12 +241,21 @@
     private const string ReadingColumn = "Reading";
     private const int PageSize = 25;
 
+    private Vehicle? vehicle;
     private IEnumerable<LogEntry> logEntries = new List<LogEntry>();
-    private IEnumerable<LogEntry> sortedEntries => ApplySort(logEntries);
+    private IEnumerable<LogEntry> filteredEntries => ApplyFilters(logEntries);
+    private IEnumerable<LogEntry> sortedEntries => ApplySort(filteredEntries);
     private IEnumerable<LogEntry> PagedEntries => sortedEntries.Skip((_currentPage - 1) * PageSize).Take(PageSize);
-    private int TotalPages => (int)Math.Ceiling(logEntries.Count() / (double)PageSize);
-    private int PageStart => logEntries.Any() ? (_currentPage - 1) * PageSize + 1 : 0;
-    private int PageEnd => Math.Min(_currentPage * PageSize, logEntries.Count());
+    private int TotalPages => (int)Math.Ceiling(filteredEntries.Count() / (double)PageSize);
+    private int PageStart => filteredEntries.Any() ? (_currentPage - 1) * PageSize + 1 : 0;
+    private int PageEnd => Math.Min(_currentPage * PageSize, filteredEntries.Count());
+
+    private List<Vehicle> vehicles = new();
+    private int? filterVehicleId;
+    private string filterType = "";
+    private DateTime? filterFrom;
+    private DateTime? filterTo;
+    private string searchText = "";
 
     private int _currentPage = 1;
     private string sortColumn = nameof(LogEntry.Date);
@@ -194,6 +264,7 @@
     private bool showDialog = false;
     private bool showAttachmentsModal = false;
     private LogEntry? attachmentViewEntry;
+    private readonly HashSet<int> failedThumbnailIds = new();
     private bool showSuccessMessage = false;
     private string successMessage = "";
     private AddLogEntryDialog? dialogComponent;
@@ -209,8 +280,22 @@
 
     protected override async Task OnInitializedAsync()
     {
-        logEntries = await GetLogEntriesAsync();
         currencyCode = await UserSettingsService.GetCurrencyCodeAsync();
+    }
+
+    // Both routes share this component, so reload whenever vehicleId changes via navigation.
+    protected override async Task OnParametersSetAsync()
+    {
+        vehicle = IsSingleMode ? await VehicleService.GetByIdAsync(vehicleId!.Value) : null;
+        logEntries = await GetLogEntriesAsync();
+        if (IsSingleMode)
+        {
+            vehicles = new();
+            filterVehicleId = null;
+        }
+        else
+            vehicles = await VehicleService.GetAllAsync();
+        _currentPage = 1;
     }
 
     private async Task ShowAddDialog()
@@ -375,6 +460,36 @@
         if (bytes < 1024) return $"{bytes} B";
         if (bytes < 1024 * 1024) return $"{bytes / 1024} KB";
         return $"{bytes / (1024 * 1024)} MB";
+    }
+
+    private IEnumerable<LogEntry> ApplyFilters(IEnumerable<LogEntry> entries)
+    {
+        if (filterVehicleId.HasValue)
+            entries = entries.Where(e => e.VehicleId == filterVehicleId.Value);
+        if (!string.IsNullOrEmpty(filterType))
+            entries = entries.Where(e => string.Equals(e.Type, filterType, StringComparison.OrdinalIgnoreCase));
+        if (filterFrom.HasValue)
+            entries = entries.Where(e => e.Date.HasValue && e.Date.Value.Date >= filterFrom.Value.Date);
+        if (filterTo.HasValue)
+            entries = entries.Where(e => e.Date.HasValue && e.Date.Value.Date <= filterTo.Value.Date);
+        var search = searchText.Trim();
+        if (!string.IsNullOrEmpty(search))
+            entries = entries.Where(e =>
+                e.Description.Contains(search, StringComparison.OrdinalIgnoreCase)
+                || (e.Notes != null && e.Notes.Contains(search, StringComparison.OrdinalIgnoreCase)));
+        return entries;
+    }
+
+    private void ResetPage() => _currentPage = 1;
+
+    private void ClearFilters()
+    {
+        filterVehicleId = null;
+        filterType = "";
+        filterFrom = null;
+        filterTo = null;
+        searchText = "";
+        _currentPage = 1;
     }
 
     private IEnumerable<LogEntry> ApplySort(IEnumerable<LogEntry> entries)
