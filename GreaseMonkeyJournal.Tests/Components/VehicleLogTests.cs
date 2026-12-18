@@ -87,6 +87,36 @@ public class VehicleLogTests : BunitContext
     }
 
     [Fact]
+    public void NavigatingFromSingleToAllVehicles_LoadsVehicleSelectAndAllEntries()
+    {
+        var entries = SampleEntries();
+        _logEntryService.Setup(s => s.GetByVehicleIdAsync(1)).ReturnsAsync(entries.Where(e => e.VehicleId == 1).ToList());
+        _logEntryService.Setup(s => s.GetAllAsync()).ReturnsAsync(entries);
+        var cut = Render<VehicleLog>(p => p.Add(c => c.vehicleId, 1));
+        Assert.Empty(cut.FindAll("#filter-vehicle"));
+
+        cut.Render(p => p.Add(c => c.vehicleId, (int?)null));
+
+        var options = cut.FindAll("#filter-vehicle option").Select(o => o.TextContent.Trim()).ToList();
+        Assert.Equal(new[] { "All vehicles", "Toyota Corolla (ABC123)", "John Deere (TRK999)" }, options);
+        Assert.Equal(5, Descriptions(cut).Count);
+    }
+
+    [Fact]
+    public void NavigatingFromAllToSingleVehicle_DropsHiddenVehicleFilter()
+    {
+        var entries = SampleEntries();
+        _logEntryService.Setup(s => s.GetByVehicleIdAsync(1)).ReturnsAsync(entries.Where(e => e.VehicleId == 1).ToList());
+        var cut = RenderAll(entries);
+        cut.Find("#filter-vehicle").Change("2");
+
+        cut.Render(p => p.Add(c => c.vehicleId, 1));
+
+        Assert.Empty(cut.FindAll("#filter-vehicle"));
+        Assert.Equal(new[] { "Brake pads", "Oil change", "Tyre rotation" }, Descriptions(cut).OrderBy(d => d));
+    }
+
+    [Fact]
     public void TypeFilter_KeepsOnlyMatchingType()
     {
         var entries = SampleEntries();

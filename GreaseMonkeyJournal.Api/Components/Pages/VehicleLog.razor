@@ -264,10 +264,21 @@
 
     protected override async Task OnInitializedAsync()
     {
-        logEntries = await GetLogEntriesAsync();
-        if (!IsSingleMode)
-            vehicles = await VehicleService.GetAllAsync();
         currencyCode = await UserSettingsService.GetCurrencyCodeAsync();
+    }
+
+    // Both routes share this component, so reload whenever vehicleId changes via navigation.
+    protected override async Task OnParametersSetAsync()
+    {
+        logEntries = await GetLogEntriesAsync();
+        if (IsSingleMode)
+        {
+            vehicles = new();
+            filterVehicleId = null;
+        }
+        else
+            vehicles = await VehicleService.GetAllAsync();
+        _currentPage = 1;
     }
 
     private async Task ShowAddDialog()
@@ -423,7 +434,7 @@
             entries = entries.Where(e => e.Date.HasValue && e.Date.Value.Date >= filterFrom.Value.Date);
         if (filterTo.HasValue)
             entries = entries.Where(e => e.Date.HasValue && e.Date.Value.Date <= filterTo.Value.Date);
-        var search = searchText?.Trim();
+        var search = searchText.Trim();
         if (!string.IsNullOrEmpty(search))
             entries = entries.Where(e =>
                 e.Description.Contains(search, StringComparison.OrdinalIgnoreCase)
