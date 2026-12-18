@@ -351,6 +351,18 @@ public class LogExportServiceTests
         _logEntryService.Verify(s => s.GetByVehicleIdAsync(It.IsAny<int>()), Times.Never);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public async Task ExportAsync_NonPositiveVehicleId_ReturnsNullWithoutLookup(int vehicleId)
+    {
+        var result = await CreateService().ExportAsync(vehicleId);
+
+        Assert.Null(result);
+        _vehicleService.Verify(s => s.GetByIdAsync(It.IsAny<int>()), Times.Never);
+        _logEntryService.Verify(s => s.GetByVehicleIdAsync(It.IsAny<int>()), Times.Never);
+    }
+
     [Fact]
     public async Task ExportAsync_SingleVehicle_WritesBomAndVehicleFile()
     {

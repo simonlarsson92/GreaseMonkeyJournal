@@ -25,6 +25,8 @@ public class LogExportService : ILogExportService
 
         if (vehicleId.HasValue)
         {
+            // Ids are positive; VehicleService rejects non-positive ids, so treat them as not found
+            if (vehicleId.Value <= 0) return null;
             vehicle = await _vehicleService.GetByIdAsync(vehicleId.Value);
             if (vehicle == null) return null;
             entries = await _logEntryService.GetByVehicleIdAsync(vehicleId.Value);
