@@ -131,6 +131,7 @@ The application follows a **service layer pattern** with interface-based depende
    - Manages maintenance reminders
    - Has dependency on `ILogEntryService` for completing reminders
    - Special method: `CompleteReminderAsync()` marks reminder complete and creates log entry
+   - `UpdateReminderAsync()` edits description, type, due date and due reading only (never vehicle, completed status or Id)
 
 #### Dependency Injection
 
@@ -197,17 +198,18 @@ Following patterns from `.github/copilot.md`:
 - **VehicleReminders.razor** - Manage reminders for a vehicle
 - **CreateVehicle.razor**, **EditVehicle.razor** - Vehicle CRUD
 - **AddLogEntryDialog.razor** - Add new maintenance entries
+- **EditReminderDialog.razor** - Modal for editing a reminder, used by AllReminders.razor and VehicleReminders.razor
 
 ## Testing Approach
 
-Uses **xUnit** with **Moq** for mocking and **Microsoft.EntityFrameworkCore.InMemory** for database tests.
+Uses **xUnit** with **Moq** for mocking and **Microsoft.EntityFrameworkCore.InMemory** for database tests. Component tests use **bUnit**.
 
 ### Test Organization
 
 - **Service Tests** - Unit tests for business logic with mocked dependencies
   - `VehicleServiceTests.cs`, `LogEntryServiceTests.cs`, `ReminderServiceTests.cs`
-- **Component Tests** - Blazor component tests
-  - `VehiclesTests.cs`, `CreateVehicleTests.cs`, etc.
+- **Component Tests** - Blazor component tests with bUnit
+  - `EditReminderDialogTests.cs`
 - **Integration Tests** - Dependency injection and service registration
   - `DependencyInjectionIntegrationTests.cs`
 
