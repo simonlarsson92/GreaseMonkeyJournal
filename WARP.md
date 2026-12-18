@@ -195,19 +195,23 @@ Following patterns from `.github/copilot.md`:
 - **Vehicles.razor** - Vehicle list/management
 - **VehicleLog.razor** - View maintenance logs for a vehicle
 - **VehicleReminders.razor** - Manage reminders for a vehicle
+- **AllReminders.razor** (`/reminders`) - Reminders across all vehicles, with a status filter in the URL: `?status=overdue`, `due-soon`, `pending` (default), `completed` or `all`. Overdue/due-soon rules live in `Models/ReminderStatusFilter.cs`, shared with the dashboard
+- **Home.razor** (`/`) - Dashboard with summary cards (Total Vehicles, Maintenance Records, Active Reminders, Overdue); the Overdue card links to `/reminders?status=overdue`
 - **CreateVehicle.razor**, **EditVehicle.razor** - Vehicle CRUD
 - **AddLogEntryDialog.razor** - Add new maintenance entries
 
 ## Testing Approach
 
-Uses **xUnit** with **Moq** for mocking and **Microsoft.EntityFrameworkCore.InMemory** for database tests.
+Uses **xUnit** with **Moq** for mocking, **Microsoft.EntityFrameworkCore.InMemory** for database tests and **bUnit** for Blazor component tests.
 
 ### Test Organization
 
 - **Service Tests** - Unit tests for business logic with mocked dependencies
   - `VehicleServiceTests.cs`, `LogEntryServiceTests.cs`, `ReminderServiceTests.cs`
-- **Component Tests** - Blazor component tests
-  - `VehiclesTests.cs`, `CreateVehicleTests.cs`, etc.
+- **Model Tests** - Plain xUnit tests for model helpers
+  - `Models/ReminderStatusFilterTests.cs`
+- **Component Tests** - Blazor component tests with bUnit (`BunitContext`, mocked services, `BunitNavigationManager` for query strings, `JSInterop` for `confirm`)
+  - `Components/AllRemindersTests.cs`, `Components/HomeTests.cs`
 - **Integration Tests** - Dependency injection and service registration
   - `DependencyInjectionIntegrationTests.cs`
 
