@@ -237,6 +237,8 @@ h1, h2, h3, h4, h5, h6, .navbar-brand {
 }
 
 .sidebar .nav-link i { margin-right: 0.5rem; transition: all 0.3s ease; }
+/* Buttons (log out) shrink to fit; span the sidebar like the links, inside the same margins */
+.sidebar button.nav-link { width: calc(100% - 1rem); }
 
 .sidebar .nav-link:hover {
     color: var(--warning-color);
