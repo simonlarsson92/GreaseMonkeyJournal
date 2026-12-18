@@ -384,6 +384,23 @@ public class LogExportServiceTests
     }
 
     [Fact]
+    public async Task ExportAsync_ArchivedVehicle_IsStillExported()
+    {
+        var vehicle = KmVehicle();
+        vehicle.IsArchived = true;
+        _vehicleService.Setup(s => s.GetByIdAsync(1)).ReturnsAsync(vehicle);
+        _logEntryService.Setup(s => s.GetByVehicleIdAsync(1)).ReturnsAsync(new List<LogEntry>
+        {
+            new() { Date = new DateTime(2024, 1, 15), Type = "Repair", Description = "Brakes", Vehicle = vehicle }
+        });
+
+        var result = await CreateService().ExportAsync(1);
+
+        Assert.NotNull(result);
+        Assert.Equal(SingleHeader + "2024-01-15,Repair,Brakes,0.00,,\r\n", Encoding.UTF8.GetString(result!.Content, 3, result.Content.Length - 3));
+    }
+
+    [Fact]
     public async Task ExportAsync_SingleVehicleWithoutEntries_ReturnsHeaderOnly()
     {
         _vehicleService.Setup(s => s.GetByIdAsync(1)).ReturnsAsync(KmVehicle());
