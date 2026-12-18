@@ -41,6 +41,10 @@ public class ServiceCollectionExtensionsTests
         Assert.IsType<VehicleService>(vehicleService);
         Assert.IsType<LogEntryService>(logEntryService);
         Assert.IsType<ReminderService>(reminderService);
+
+        var logExportService = serviceProvider.GetService<ILogExportService>();
+        Assert.NotNull(logExportService);
+        Assert.IsType<LogExportService>(logExportService);
     }
 
     /// <summary>

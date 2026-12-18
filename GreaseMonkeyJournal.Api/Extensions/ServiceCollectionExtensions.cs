@@ -47,6 +47,9 @@ public static class ServiceCollectionExtensions
         // Register backup export service
         services.AddScoped<IBackupService, BackupService>();
 
+        // Register CSV export service (depends on ILogEntryService and IVehicleService)
+        services.AddScoped<ILogExportService, LogExportService>();
+
         return services;
     }
 

@@ -140,9 +140,14 @@ The application follows a **service layer pattern** with interface-based depende
    - Read-only export of every table (as JSON) plus attachment files into one streamed zip with a `manifest.json`
    - Exposed as `GET /api/backup` in `Program.cs` (the Settings → Backup "Download backup" link)
 
-4. **ILogAttachmentService** / **LogAttachmentService**
+5. **ILogAttachmentService** / **LogAttachmentService**
    - Stores log entry attachment files under `uploads/` in the content root
    - `DeleteByLogEntryIdAsync()` removes an entry's attachment files and rows; call it before deleting the log entry
+
+6. **ILogExportService** / **LogExportService**
+   - Builds CSV exports of maintenance log entries (UTF-8 with BOM, RFC 4180 quoting, formula-injection guard)
+   - Served by the `GET /api/logs/export?vehicleId={id}` endpoint in `Program.cs`; omit `vehicleId` to export all vehicles
+   - Used by the "Export CSV" button on the Log Entries page
 
 #### Dependency Injection
 

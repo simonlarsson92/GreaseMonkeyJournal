@@ -20,9 +20,17 @@
                                 <span class="badge bg-secondary ms-2">Archived</span>
                             }
                         </h5>
-                        <button type="button" class="btn btn-primary" @onclick="ShowAddDialog">
-                            <i class="bi bi-plus-circle me-2"></i>Add Log Entry
-                        </button>
+                        <div class="d-flex gap-2">
+                            @if (logEntries.Any())
+                            {
+                                <a class="btn btn-outline-secondary" href="@ExportUrl" download>
+                                    <i class="bi bi-download me-2"></i>Export CSV
+                                </a>
+                            }
+                            <button type="button" class="btn btn-primary" @onclick="ShowAddDialog">
+                                <i class="bi bi-plus-circle me-2"></i>Add Log Entry
+                            </button>
+                        </div>
                     </div>
                 </div>
                 <div class="card-body">
@@ -267,6 +275,7 @@
     private string sortColumn = nameof(LogEntry.Date);
     private bool sortAscending = false;
     private bool IsSingleMode => vehicleId.HasValue;
+    private string ExportUrl => IsSingleMode ? $"/api/logs/export?vehicleId={vehicleId}" : "/api/logs/export";
     private bool showDialog = false;
     private bool showAttachmentsModal = false;
     private LogEntry? attachmentViewEntry;
