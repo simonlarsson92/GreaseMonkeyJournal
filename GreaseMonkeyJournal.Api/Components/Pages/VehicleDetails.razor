@@ -1,7 +1,6 @@
 @page "/vehicle/{VehicleId:int}"
 @using GreaseMonkeyJournal.Api.Components.Models
 @using GreaseMonkeyJournal.Api.Components.Services
-@using System.Globalization
 
 <PageTitle>Vehicle Details</PageTitle>
 
@@ -236,6 +235,27 @@
                                     <div class="fs-5 fw-semibold">@logEntries.Count</div>
                                 </div>
                             </div>
+                            <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-2">
+                                <h6 class="mb-0">Spending</h6>
+                                <div class="btn-group btn-group-sm" role="group" aria-label="Spending chart period">
+                                    <button type="button" class="btn btn-outline-secondary @(showMonthChart ? "" : "active")" aria-pressed="@(showMonthChart ? "false" : "true")" @onclick="() => showMonthChart = false">Year</button>
+                                    <button type="button" class="btn btn-outline-secondary @(showMonthChart ? "active" : "")" aria-pressed="@(showMonthChart ? "true" : "false")" @onclick="() => showMonthChart = true">Month</button>
+                                </div>
+                            </div>
+                            <div class="mb-4">
+                                @if (showMonthChart)
+                                {
+                                    <SpendingBarChart Bars="SpendingChart.GetMonthBars(logEntries, DateTime.Today)" FormatAmount="FormatCurrency" />
+                                }
+                                else if (CostByYear.Any())
+                                {
+                                    <SpendingBarChart Bars="SpendingChart.GetYearBars(logEntries)" FormatAmount="FormatCurrency" />
+                                }
+                                else
+                                {
+                                    <div class="text-muted small">No dated entries</div>
+                                }
+                            </div>
                             @if (CostByYear.Any())
                             {
                                 <h6 class="mb-2">Cost by Year</h6>
@@ -397,13 +417,7 @@
     private bool showSuccessMessage = false;
     private string successMessage = "";
     private string currencyCode = "USD";
-    private static readonly Dictionary<string, string> CurrencyCultureMap = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["USD"] = "en-US",
-        ["EUR"] = "de-DE",
-        ["GBP"] = "en-GB",
-        ["SEK"] = "sv-SE"
-    };
+    private bool showMonthChart = false;
 
     private bool IsEditing => editModel.Id > 0;
 
@@ -424,12 +438,7 @@
         isLoading = false;
     }
 
-    private string FormatCurrency(decimal amount)
-    {
-        if (!CurrencyCultureMap.TryGetValue(currencyCode, out var cultureName))
-            cultureName = "en-US";
-        return amount.ToString("C", CultureInfo.GetCultureInfo(cultureName));
-    }
+    private string FormatCurrency(decimal amount) => CurrencyFormat.Format(amount, currencyCode);
 
     private async Task ShowAddLogDialog()
     {

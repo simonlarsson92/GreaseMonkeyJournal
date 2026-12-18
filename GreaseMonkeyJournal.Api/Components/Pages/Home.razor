@@ -97,6 +97,31 @@
                     </div>
                 </div>
 
+                <!-- Spending -->
+                <div class="row mb-4">
+                    <div class="col-12">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0">Spending</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="mb-3">
+                                    <div class="text-muted small">Last 12 months</div>
+                                    <div class="fs-4 fw-semibold">@FormatCurrency(spendingTotal)</div>
+                                </div>
+                                @if (spendingTotal != 0)
+                                {
+                                    <SpendingBarChart Bars="spendingBars" FormatAmount="FormatCurrency" />
+                                }
+                                else
+                                {
+                                    <p class="text-muted text-center mb-0">No costs recorded in the last 12 months</p>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="row">
                     <!-- My Vehicles -->
                     <div class="col-lg-6 mb-4">
@@ -210,6 +235,7 @@
     [Inject] private IVehicleService VehicleService { get; set; } = default!;
     [Inject] private ILogEntryService LogEntryService { get; set; } = default!;
     [Inject] private IReminderService ReminderService { get; set; } = default!;
+    [Inject] private IUserSettingsService UserSettingsService { get; set; } = default!;
     
     private List<Vehicle> vehicles = new();
     private List<LogEntry> logEntries = new();
@@ -217,6 +243,9 @@
     private List<Reminder> allReminders = new();
     private List<Reminder> activeReminders = new();
     private List<Reminder> upcomingReminders = new();
+    private IReadOnlyList<ChartBar> spendingBars = Array.Empty<ChartBar>();
+    private decimal spendingTotal;
+    private string currencyCode = "USD";
 
     protected override async Task OnInitializedAsync()
     {
@@ -224,6 +253,7 @@
         vehicles = await VehicleService.GetAllAsync();
         logEntries = await LogEntryService.GetAllAsync();
         allReminders = await ReminderService.GetAllRemindersWithVehicleAsync();
+        currencyCode = await UserSettingsService.GetCurrencyCodeAsync();
         
         // Process data for dashboard
         recentLogEntries = logEntries
@@ -239,8 +269,13 @@
             .OrderBy(r => r.DueDate)
             .Take(5)
             .ToList();
+
+        spendingBars = SpendingChart.GetMonthBars(logEntries, DateTime.Today);
+        spendingTotal = spendingBars.Sum(b => b.Total);
     }
     
+    private string FormatCurrency(decimal amount) => CurrencyFormat.Format(amount, currencyCode);
+
     private string FormatDate(DateTime? date)
     {
         return date?.ToString("MMM dd") ?? "N/A";
