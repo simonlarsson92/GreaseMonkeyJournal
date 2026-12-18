@@ -181,6 +181,9 @@ namespace GreaseMonkeyJournal.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("longtext");
 
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<string>("Make")
                         .IsRequired()
                         .HasColumnType("longtext");
