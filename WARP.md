@@ -132,6 +132,10 @@ The application follows a **service layer pattern** with interface-based depende
    - Has dependency on `ILogEntryService` for completing reminders
    - Special method: `CompleteReminderAsync()` marks reminder complete and creates log entry
 
+4. **IBackupService** / **BackupService**
+   - Read-only export of every table (as JSON) plus attachment files into one streamed zip with a `manifest.json`
+   - Exposed as `GET /api/backup` in `Program.cs` (the Settings → Backup "Download backup" link)
+
 #### Dependency Injection
 
 All services are registered using extension methods in `Extensions/ServiceCollectionExtensions.cs`:
