@@ -197,7 +197,7 @@ Following patterns from `.github/copilot.md`:
 
 - **Vehicles.razor** - Vehicle list/management
 - **VehicleDetails.razor** - Vehicle hub: status, upcoming reminders, recent logs, cost summary, info cards
-- **VehicleLog.razor** - View maintenance logs for a vehicle
+- **VehicleLog.razor** - Lists log entries for one vehicle or all vehicles, with sorting, paging and filtering (vehicle, type, date range, text search)
 - **VehicleReminders.razor** - Manage reminders for a vehicle
 - **CreateVehicle.razor**, **EditVehicle.razor** - Vehicle CRUD
 - **AddLogEntryDialog.razor** - Add new maintenance entries
