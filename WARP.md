@@ -130,7 +130,8 @@ The application follows a **service layer pattern** with interface-based depende
 3. **IReminderService** / **ReminderService**
    - Manages maintenance reminders
    - Has dependency on `ILogEntryService` for completing reminders
-   - Special method: `CompleteReminderAsync()` marks reminder complete and creates log entry
+   - Special method: `CompleteReminderAsync(reminderId, ReminderCompletion)` takes a request object (log description, date, cost, reading, notes, and whether to schedule the next reminder with its due date and reading). In one transaction it marks the reminder complete, creates the log entry with the reminder's type, and optionally adds the next reminder, copying its recurrence settings
+   - Reminders can be recurring (`IsRecurring`, `RecurrenceIntervalDays`, `RecurrenceIntervalSpeedometerUnits`); `AddReminderAsync` requires at least one positive interval for recurring reminders and clears the intervals otherwise. Notifications still use `DueDate` only
 
 #### Dependency Injection
 
@@ -199,6 +200,7 @@ Following patterns from `.github/copilot.md`:
 - **VehicleReminders.razor** - Manage reminders for a vehicle
 - **CreateVehicle.razor**, **EditVehicle.razor** - Vehicle CRUD
 - **AddLogEntryDialog.razor** - Add new maintenance entries
+- **CompleteReminderDialog.razor** - "Complete reminder" modal used by AllReminders and VehicleReminders; records the log entry's date, cost, reading and notes and suggests the next due date/reading from the reminder's recurrence intervals
 
 ## Testing Approach
 
@@ -209,7 +211,7 @@ Uses **xUnit** with **Moq** for mocking and **Microsoft.EntityFrameworkCore.InMe
 - **Service Tests** - Unit tests for business logic with mocked dependencies
   - `VehicleServiceTests.cs`, `LogEntryServiceTests.cs`, `ReminderServiceTests.cs`
 - **Component Tests** - Blazor component tests
-  - `VehiclesTests.cs`, `CreateVehicleTests.cs`, etc.
+  - bUnit tests, e.g. `CompleteReminderDialogTests.cs` (the other files are empty placeholders)
 - **Integration Tests** - Dependency injection and service registration
   - `DependencyInjectionIntegrationTests.cs`
 
@@ -309,7 +311,7 @@ The application includes retry logic in `Program.cs` (10 retries with 5-second d
 
 ### Service Relationship
 
-`ReminderService` depends on `ILogEntryService` - when completing a reminder, it creates a corresponding log entry. This dependency is injected through the constructor.
+`ReminderService` depends on `ILogEntryService` - when completing a reminder, it creates a corresponding log entry and, for recurring reminders, the next reminder with the same recurrence. This dependency is injected through the constructor.
 
 ### Security
 

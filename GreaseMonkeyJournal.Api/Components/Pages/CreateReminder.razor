@@ -34,6 +34,13 @@
                             <DataAnnotationsValidator />
                             <ValidationSummary class="text-danger" />
 
+                            @if (errorMessage != null)
+                            {
+                                <div class="alert alert-danger" role="alert">
+                                    <i class="bi bi-exclamation-triangle me-2"></i>@errorMessage
+                                </div>
+                            }
+
                             <div class="mb-3">
                                 <label for="vehicleId" class="form-label">Vehicle *</label>
                                 <select id="vehicleId" class="form-select" @bind="reminder.VehicleId" @bind:after="OnVehicleSelected" required>
@@ -74,6 +81,27 @@
                                 </div>
                             }
 
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="checkbox" id="isRecurring" @bind="reminder.IsRecurring" />
+                                <label class="form-check-label" for="isRecurring">Recurring</label>
+                            </div>
+
+                            @if (reminder.IsRecurring)
+                            {
+                                <div class="mb-3">
+                                    <label for="intervalDays" class="form-label">Every (days)</label>
+                                    <input type="number" class="form-control" id="intervalDays" @bind="reminder.RecurrenceIntervalDays" min="1" />
+                                </div>
+
+                                @if (selectedVehicle != null && selectedVehicle.SpeedometerType != SpeedometerType.None)
+                                {
+                                    <div class="mb-3">
+                                        <label for="intervalReading" class="form-label">Every (@(selectedVehicle.SpeedometerType == SpeedometerType.Hours ? "hours" : "km"))</label>
+                                        <input type="number" class="form-control" id="intervalReading" @bind="reminder.RecurrenceIntervalSpeedometerUnits" min="0" />
+                                    </div>
+                                }
+                            }
+
                             <button type="submit" class="btn btn-primary w-100">
                                 <i class="bi bi-plus-circle me-2"></i>Create Reminder
                             </button>
@@ -112,6 +140,7 @@
     private Vehicle? selectedVehicle;
     private bool isLoading = true;
     private bool showSuccessMessage = false;
+    private string? errorMessage;
 
     protected override async Task OnInitializedAsync()
     {
@@ -138,7 +167,21 @@
         }
 
         reminder.IsCompleted = false;
-        await ReminderService.AddReminderAsync(reminder);
+        if (selectedVehicle == null || selectedVehicle.SpeedometerType == SpeedometerType.None)
+        {
+            reminder.RecurrenceIntervalSpeedometerUnits = null;
+        }
+
+        try
+        {
+            await ReminderService.AddReminderAsync(reminder);
+        }
+        catch (ArgumentException ex)
+        {
+            errorMessage = ex.ParamName == null ? ex.Message : ex.Message.Replace($" (Parameter '{ex.ParamName}')", string.Empty);
+            return;
+        }
+        errorMessage = null;
         showSuccessMessage = true;
         reminder = new() { DueDate = DateTime.Today.AddDays(30) };
         selectedVehicle = null;
