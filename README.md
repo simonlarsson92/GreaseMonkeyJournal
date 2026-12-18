@@ -111,6 +111,7 @@ The application includes a comprehensive schema for vehicle maintenance tracking
 - Parts tracking and costs
 - Fuel consumption analysis
 - Service reminders and scheduling
+- Recurring reminders (every N days and/or every N km/hours) with a completion dialog that logs cost, reading and notes and schedules the next reminder
 - Email notification system for upcoming reminders
 - Categorized maintenance types
 

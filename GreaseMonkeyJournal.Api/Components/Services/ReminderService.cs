@@ -55,13 +55,13 @@ namespace GreaseMonkeyJournal.Api.Components.Services
     /// 
     /// private async Task CompleteMaintenanceTask(Reminder reminder, string workDescription)
     /// {
-    ///     await ReminderService.CompleteReminderAsync(
-    ///         reminder.Id,
-    ///         workDescription,
-    ///         DateTime.Today,
-    ///         true, // Create follow-up reminder
-    ///         DateTime.Today.AddMonths(6)
-    ///     );
+    ///     await ReminderService.CompleteReminderAsync(reminder.Id, new ReminderCompletion
+    ///     {
+    ///         LogDescription = workDescription,
+    ///         LogDate = DateTime.Today,
+    ///         ScheduleNext = true, // Create follow-up reminder
+    ///         NextDueDate = DateTime.Today.AddMonths(6)
+    ///     });
     ///     await LoadUpcomingReminders(); // Refresh the list
     /// }
     /// </code>
@@ -190,12 +190,17 @@ namespace GreaseMonkeyJournal.Api.Components.Services
 
         /// <inheritdoc />
         /// <remarks>
-        /// This implementation adds the reminder to the change tracker and persists it to the database.
+        /// This implementation validates the recurrence settings (a recurring reminder needs at least one
+        /// positive interval; a non-recurring reminder has both intervals cleared), then adds the reminder
+        /// to the change tracker and persists it to the database.
         /// The entity's ID will be populated with the database-generated value after SaveChangesAsync completes.
         /// Database foreign key constraints will validate that the VehicleId references an existing vehicle.
         /// </remarks>
         /// <exception cref="ArgumentNullException">
         /// Thrown when the reminder parameter is null.
+        /// </exception>
+        /// <exception cref="ArgumentException">
+        /// Thrown when a recurring reminder has no interval, or an interval that is not greater than zero.
         /// </exception>
         /// <exception cref="DbUpdateException">
         /// Thrown when there are database constraint violations, such as foreign key violations
@@ -210,6 +215,23 @@ namespace GreaseMonkeyJournal.Api.Components.Services
             {
                 _logger.LogWarning("Attempted to add null reminder");
                 throw new ArgumentNullException(nameof(reminder));
+            }
+
+            if (reminder.IsRecurring)
+            {
+                if (!reminder.RecurrenceIntervalDays.HasValue && !reminder.RecurrenceIntervalSpeedometerUnits.HasValue)
+                    throw new ArgumentException("A recurring reminder needs an interval in days or speedometer units.", nameof(reminder));
+
+                if (reminder.RecurrenceIntervalDays <= 0)
+                    throw new ArgumentException("The recurrence interval in days must be greater than zero.", nameof(reminder));
+
+                if (reminder.RecurrenceIntervalSpeedometerUnits <= 0)
+                    throw new ArgumentException("The recurrence interval in speedometer units must be greater than zero.", nameof(reminder));
+            }
+            else
+            {
+                reminder.RecurrenceIntervalDays = null;
+                reminder.RecurrenceIntervalSpeedometerUnits = null;
             }
                 
             _logger.LogInformation("Adding new reminder for vehicle {VehicleId}: {Type}", reminder.VehicleId, reminder.Type);
@@ -317,22 +339,23 @@ namespace GreaseMonkeyJournal.Api.Components.Services
         /// 
         /// 1. Loads the reminder with Vehicle navigation property for context
         /// 2. Marks the reminder as completed and saves the change
-        /// 3. Creates a detailed maintenance log entry via ILogEntryService
-        /// 4. Optionally creates a new reminder for future maintenance if requested
+        /// 3. Creates a maintenance log entry via ILogEntryService with the entered date, cost,
+        ///    reading and notes, and the reminder's type
+        /// 4. Optionally creates the next reminder, copying description, type and recurrence settings
         /// 
-        /// The operations are performed sequentially with proper error handling to ensure
-        /// data consistency. If any operation fails, previous changes may already be committed
-        /// to the database, so consider implementing transaction management for critical scenarios.
+        /// All operations run inside a single database transaction, so either every change is
+        /// committed or none is.
         /// 
-        /// The method validates all parameters before beginning operations and provides
+        /// The method validates the request before beginning operations and provides
         /// comprehensive error information for troubleshooting integration issues.
         /// </remarks>
         /// <exception cref="ArgumentException">
-        /// Thrown when reminderId is less than or equal to zero or when logDescription is null or empty.
+        /// Thrown when reminderId is less than or equal to zero, when completion is null, when
+        /// LogDescription is empty, or when Cost, SpeedometerReading or NextDueSpeedometerReading is negative.
         /// </exception>
         /// <exception cref="ArgumentException">
-        /// Thrown when recreate is true but newDueDate is not provided, or when newDueDate is
-        /// provided but recreate is false.
+        /// Thrown when ScheduleNext is true but NextDueDate is not provided, or when NextDueDate or
+        /// NextDueSpeedometerReading is provided but ScheduleNext is false.
         /// </exception>
         /// <exception cref="InvalidOperationException">
         /// Thrown when no reminder exists with the specified ID, when the reminder is already completed,
@@ -341,19 +364,31 @@ namespace GreaseMonkeyJournal.Api.Components.Services
         /// <exception cref="DbUpdateException">
         /// Thrown when there are database constraint violations during any of the database operations.
         /// </exception>
-        async Task IReminderService.CompleteReminderAsync(int reminderId, string logDescription, DateTime logDate, bool recreate, DateTime? newDueDate = null)
+        async Task IReminderService.CompleteReminderAsync(int reminderId, ReminderCompletion completion)
         {
             if (reminderId <= 0)
                 throw new ArgumentException("Reminder ID must be a positive integer.", nameof(reminderId));
-                
-            if (string.IsNullOrWhiteSpace(logDescription))
-                throw new ArgumentException("Log description cannot be null or empty", nameof(logDescription));
 
-            if (recreate && !newDueDate.HasValue)
-                throw new ArgumentException("New due date must be provided when recreate is true.", nameof(newDueDate));
+            if (completion == null)
+                throw new ArgumentException("Completion details must be provided.", nameof(completion));
                 
-            if (!recreate && newDueDate.HasValue)
-                throw new ArgumentException("New due date should not be provided when recreate is false.", nameof(newDueDate));
+            if (string.IsNullOrWhiteSpace(completion.LogDescription))
+                throw new ArgumentException("Log description cannot be null or empty", nameof(completion));
+
+            if (completion.Cost < 0)
+                throw new ArgumentException("Cost cannot be negative.", nameof(completion));
+
+            if (completion.SpeedometerReading < 0)
+                throw new ArgumentException("Speedometer reading cannot be negative.", nameof(completion));
+
+            if (completion.ScheduleNext && !completion.NextDueDate.HasValue)
+                throw new ArgumentException("Next due date must be provided when scheduling the next reminder.", nameof(completion));
+                
+            if (!completion.ScheduleNext && (completion.NextDueDate.HasValue || completion.NextDueSpeedometerReading.HasValue))
+                throw new ArgumentException("Next due values should not be provided when not scheduling the next reminder.", nameof(completion));
+
+            if (completion.NextDueSpeedometerReading < 0)
+                throw new ArgumentException("Next due speedometer reading cannot be negative.", nameof(completion));
                 
             await using var transaction = await _context.Database.BeginTransactionAsync();
             try
@@ -378,20 +413,28 @@ namespace GreaseMonkeyJournal.Api.Components.Services
                 var logEntry = new LogEntry
                 {
                     VehicleId = reminder.VehicleId,
-                    Description = logDescription,
-                    Date = logDate
+                    Description = completion.LogDescription,
+                    Date = completion.LogDate,
+                    Cost = completion.Cost,
+                    SpeedometerReading = completion.SpeedometerReading,
+                    Notes = completion.Notes,
+                    Type = reminder.Type
                 };
                 await _logEntryService.AddAsync(logEntry);
 
-                // Optionally recreate reminder for future maintenance
-                if (recreate && newDueDate.HasValue)
+                // Optionally schedule the next reminder, carrying over its recurrence settings
+                if (completion.ScheduleNext && completion.NextDueDate.HasValue)
                 {
                     var newReminder = new Reminder
                     {
                         VehicleId = reminder.VehicleId,
                         Description = reminder.Description,
-                        DueDate = newDueDate.Value,
+                        DueDate = completion.NextDueDate.Value,
+                        DueSpeedometerReading = completion.NextDueSpeedometerReading,
                         Type = reminder.Type,
+                        IsRecurring = reminder.IsRecurring,
+                        RecurrenceIntervalDays = reminder.RecurrenceIntervalDays,
+                        RecurrenceIntervalSpeedometerUnits = reminder.RecurrenceIntervalSpeedometerUnits,
                         IsCompleted = false
                     };
                     _context.Reminders.Add(newReminder);
