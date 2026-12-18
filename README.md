@@ -97,7 +97,7 @@ The application is protected by a single login (ASP.NET Core Identity, stored in
 
 - **First run**: while no account exists, every visitor is sent to `/account/setup`. Enter an email address and a password (at least 6 characters, with an uppercase letter, a lowercase letter, a digit and a symbol) to create the account; you are signed in straight away.
 - **Single account**: once the account exists, the setup page redirects to `/account/login` and no further accounts can be created. There is no self-registration.
-- **Signing in and out**: every page and attachment download requires a signed-in user. Use the "Log out" button at the bottom of the sidebar to sign out. After 5 failed sign-in attempts the account is locked for 5 minutes.
+- **Signing in and out**: every page, attachment download, backup download and CSV export requires a signed-in user. Use the "Log out" button at the bottom of the sidebar to sign out. After 5 failed sign-in attempts the account is locked for 5 minutes.
 - **Anonymous endpoints**: only the login and setup pages, the error page, static assets and `/health` are reachable without signing in.
 
 ## Database Schema

@@ -62,13 +62,18 @@ public class AuthEndpointTests
         Assert.StartsWith("/account/login", response.Headers.Location!.PathAndQuery);
     }
 
-    [Fact]
-    public async Task AnonymousAttachmentRequest_IsNotServed()
+    [Theory]
+    [InlineData("/api/attachments/1")]
+    [InlineData("/api/backup")]
+    [InlineData("/api/logs/export")]
+    [InlineData("/api/logs/export?vehicleId=1")]
+    public async Task AnonymousApiRequest_IsNotServed(string url)
     {
         await using var factory = new AuthWebApplicationFactory();
+        await factory.SeedUserAsync();
         var client = factory.CreateNonRedirectingClient();
 
-        var response = await client.GetAsync("/api/attachments/1");
+        var response = await client.GetAsync(url);
 
         Assert.NotEqual(HttpStatusCode.OK, response.StatusCode);
         if (response.StatusCode == HttpStatusCode.Redirect)
