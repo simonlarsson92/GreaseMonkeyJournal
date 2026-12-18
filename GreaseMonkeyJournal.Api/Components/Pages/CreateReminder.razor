@@ -47,7 +47,7 @@
                                     <option value="0">Select a vehicle...</option>
                                     @foreach (var vehicle in vehicles)
                                     {
-                                        <option value="@vehicle.Id">@vehicle.Year @vehicle.Make @vehicle.Model (@vehicle.Registration)</option>
+                                        <option value="@vehicle.Id">@vehicle.Year @vehicle.Make @vehicle.Model @(vehicle.GetIdentifierParenthetical())</option>
                                     }
                                 </select>
                             </div>
