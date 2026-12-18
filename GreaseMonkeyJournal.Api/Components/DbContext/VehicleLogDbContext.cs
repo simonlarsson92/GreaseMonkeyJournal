@@ -1,9 +1,11 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using GreaseMonkeyJournal.Api.Components.Models;
 
 namespace GreaseMonkeyJournal.Api.Components.DbContext;
 
-public class VehicleLogDbContext : Microsoft.EntityFrameworkCore.DbContext
+public class VehicleLogDbContext : IdentityDbContext<IdentityUser>
 {
     public VehicleLogDbContext(DbContextOptions<VehicleLogDbContext> options) : base(options) { }
     public DbSet<Vehicle> Vehicles { get; set; } = default!;
@@ -15,6 +17,8 @@ public class VehicleLogDbContext : Microsoft.EntityFrameworkCore.DbContext
     public DbSet<VehiclePart> VehicleParts { get; set; } = default!;
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        base.OnModelCreating(modelBuilder);
+
         modelBuilder.Entity<Vehicle>().HasKey(v => v.Id);
         modelBuilder.Entity<LogEntry>().HasKey(l => l.Id);
         modelBuilder.Entity<LogEntry>()

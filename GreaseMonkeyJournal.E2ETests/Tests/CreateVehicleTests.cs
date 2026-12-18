@@ -17,7 +17,7 @@ public class CreateVehicleTests(AppHostFixture app, BrowserFixture browser) : E2
         await page.FillFieldAsync("#registration", "SAA900");
         await page.FillFieldAsync("#speedometerType", "KM");
 
-        await page.SubmitAndWaitForTextAsync("form button[type=submit]", "Vehicle created successfully!");
+        await page.SubmitAndWaitForTextAsync("main form button[type=submit]", "Vehicle created successfully!");
 
         await page.GotoBlazorAsync("/vehicles");
 

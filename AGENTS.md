@@ -18,7 +18,10 @@ Server on .NET 10, MariaDB via EF Core (Pomelo), deployed with Docker.
   drive the real app in a browser. Opt-in; see "E2E tests" below.
 
 Conventions: pages call services through interfaces registered in
-`Extensions/ServiceCollectionExtensions.cs`; no DbContext in pages. Schema
+`Extensions/ServiceCollectionExtensions.cs`; no DbContext in pages. All pages
+require login by default (`@attribute [Authorize]` in `Components/_Imports.razor`
+plus an authorization fallback policy); a new anonymous page or endpoint needs an
+explicit `[AllowAnonymous]` / `.AllowAnonymous()`. Schema
 changes need an EF migration (`cd GreaseMonkeyJournal.Api && dotnet ef migrations add <Name>`);
 migrations run automatically on startup.
 Display dates, numbers and currency go through `DisplayFormatter` (obtained via
@@ -87,7 +90,9 @@ dotnet run --project GreaseMonkeyJournal.Api --no-launch-profile --urls http://l
 ```
 
 Migrations create the database on first start. The app is ready when
-`http://localhost:<port>/` responds.
+`http://localhost:<port>/` responds. A fresh per-job database has no account, so
+every page redirects to `/account/setup`: create a throwaway account there
+(for example `agent@example.com` / `Test123!`) before checking pages.
 
 **Stop command** (stop only the server on your port; never kill by name):
 

@@ -350,6 +350,11 @@ The application includes retry logic in `Program.cs` (10 retries with 5-second d
 - `.env` files excluded from Git
 - Database user has minimal required privileges
 - Docker network isolation between services
+- **Authentication**: single-user login with ASP.NET Core Identity (`IdentityDbContext<IdentityUser>` in `VehicleLogDbContext`, `AspNet*` tables) and the Identity application cookie (`LoginPath` = `/account/login`). While no user exists, `/account/setup` creates the one account (`IAccountSetupService`); afterwards it redirects to login and no further accounts can be created
+- **Authorization**: a fallback policy requires an authenticated user for every endpoint without explicit metadata, and `Components/_Imports.razor` applies `[Authorize]` to all pages. `Routes.razor` uses `AuthorizeRouteView` with `RedirectToLogin`
+- **Anonymous endpoints**: only `/health`, static assets (`MapStaticAssets().AllowAnonymous()`), `/account/login`, `/account/setup` and `/Error` (`[AllowAnonymous]`). `/api/attachments/{id}`, `/api/backup` and `/api/logs/export` require login. New anonymous endpoints must opt in explicitly with `AllowAnonymous`
+- **Account pages**: login and setup carry `[ExcludeFromInteractiveRouting]`, so `App.razor` renders them as static SSR (needed to set the auth cookie); every other page stays `InteractiveServer`. Logout is `POST /account/logout` with an antiforgery token
+- **Data protection keys**: persisted to `DataProtection:KeysPath` when set (`/app/keys` on the `dataprotection_keys` volume in Docker), so logins survive restarts
 
 ## Development Workflow
 

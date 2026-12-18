@@ -50,6 +50,9 @@ public static class ServiceCollectionExtensions
         // Register CSV export service (depends on ILogEntryService and IVehicleService)
         services.AddScoped<ILogExportService, LogExportService>();
 
+        // Register first-run account setup service (depends on Identity's UserManager)
+        services.AddScoped<IAccountSetupService, AccountSetupService>();
+
         return services;
     }
 

@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
 
@@ -44,6 +45,18 @@ public static class BlazorPageExtensions
         {
             page.WebSocket -= OnWebSocket;
         }
+    }
+
+    /// <summary>
+    /// Signs in on the (static SSR) login page and waits until it redirects to the home page.
+    /// </summary>
+    public static async Task SignInAsync(this IPage page, string email, string password)
+    {
+        await page.GotoAsync("/account/login");
+        await page.Locator("#email").FillAsync(email);
+        await page.Locator("#password").FillAsync(password);
+        await page.Locator("main form button[type=submit]").ClickAsync();
+        await Expect(page).ToHaveURLAsync(new Regex("/$"));
     }
 
     /// <summary>

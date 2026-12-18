@@ -27,6 +27,7 @@ public abstract class E2ETestBase(AppHostFixture app, BrowserFixture browser)
 
         try
         {
+            await page.SignInAsync(AppHostFixture.UserEmail, AppHostFixture.UserPassword);
             await test(page);
             await context.Tracing.StopAsync();
         }

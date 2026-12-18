@@ -22,12 +22,16 @@ public sealed class AppHostFixture : IAsyncLifetime
 {
     private E2EWebApplicationFactory? _factory;
 
+    /// <summary>The account every test signs in with (created when the host starts).</summary>
+    public const string UserEmail = "e2e@example.com";
+    public const string UserPassword = "Test123!";
+
     public string BaseUrl { get; private set; } = string.Empty;
 
-    public Task InitializeAsync()
+    public async Task InitializeAsync()
     {
         if (!E2EFactAttribute.IsEnabled)
-            return Task.CompletedTask;
+            return;
 
         _factory = new E2EWebApplicationFactory($"gmj-e2e-{Guid.NewGuid()}");
         _factory.UseKestrel(0);
@@ -35,7 +39,14 @@ public sealed class AppHostFixture : IAsyncLifetime
 
         var addresses = _factory.Services.GetRequiredService<IServer>().Features.GetRequiredFeature<IServerAddressesFeature>();
         BaseUrl = addresses.Addresses.First();
-        return Task.CompletedTask;
+
+        // Every page requires login: create the single account so tests can sign in
+        await SeedAsync<IAccountSetupService>(async s =>
+        {
+            var result = await s.CreateInitialUserAsync(UserEmail, UserPassword);
+            if (!result.Succeeded)
+                throw new InvalidOperationException("Could not create the E2E account.");
+        });
     }
 
     /// <summary>

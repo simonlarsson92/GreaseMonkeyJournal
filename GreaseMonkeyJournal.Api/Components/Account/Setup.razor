@@ -1,0 +1,121 @@
+@page "/account/setup"
+@attribute [AllowAnonymous]
+@attribute [ExcludeFromInteractiveRouting]
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Identity
+@inject SignInManager<IdentityUser> SignInManager
+@inject IAccountSetupService AccountSetupService
+@inject NavigationManager NavigationManager
+
+<PageTitle>Set up your account</PageTitle>
+
+<div class="container-fluid">
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-8 col-lg-5">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0"><i class="bi bi-person-plus me-2"></i>Set up your account</h5>
+                </div>
+                <div class="card-body">
+                    <p>Create the account you will use to log in. This is a one-time step; no other accounts can be created afterwards.</p>
+                    @if (identityErrors.Count > 0)
+                    {
+                        <div class="alert alert-danger" role="alert">
+                            <ul class="mb-0">
+                                @foreach (var error in identityErrors)
+                                {
+                                    <li>@error</li>
+                                }
+                            </ul>
+                        </div>
+                    }
+                    <EditForm Model="Input" method="post" OnSubmit="CreateAccountAsync" FormName="setup">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary class="text-danger" />
+
+                        <div class="mb-3">
+                            <label for="email" class="form-label">Email</label>
+                            <InputText id="email" type="email" class="form-control" autocomplete="username" @bind-Value="Input.Email" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="password" class="form-label">Password</label>
+                            <InputText id="password" type="password" class="form-control" autocomplete="new-password" @bind-Value="Input.Password" />
+                            <div class="form-text">At least 6 characters, with an uppercase letter, a lowercase letter, a digit and a symbol.</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="confirmPassword" class="form-label">Confirm password</label>
+                            <InputText id="confirmPassword" type="password" class="form-control" autocomplete="new-password" @bind-Value="Input.ConfirmPassword" />
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="bi bi-person-plus me-2"></i>Create account
+                        </button>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<string> identityErrors = new();
+    private bool setupRequired;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm]
+    private InputModel Input { get; set; } = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Setup runs once: when an account exists, a GET leaves straight away. A POST still renders
+        // the form so that its submit handler can redirect instead of failing with "form not found".
+        setupRequired = await AccountSetupService.IsSetupRequiredAsync();
+        if (!setupRequired && !HttpMethods.IsPost(HttpContext.Request.Method))
+        {
+            NavigationManager.NavigateTo("account/login");
+        }
+    }
+
+    private async Task CreateAccountAsync(EditContext editContext)
+    {
+        if (!setupRequired)
+        {
+            NavigationManager.NavigateTo("account/login");
+            return;
+        }
+
+        if (!editContext.Validate())
+        {
+            return;
+        }
+
+        var result = await AccountSetupService.CreateInitialUserAsync(Input.Email, Input.Password);
+        if (!result.Succeeded)
+        {
+            identityErrors = result.Errors.Select(e => e.Description).ToList();
+            return;
+        }
+
+        await SignInManager.PasswordSignInAsync(Input.Email, Input.Password, isPersistent: false, lockoutOnFailure: false);
+        NavigationManager.NavigateTo("/");
+    }
+
+    private sealed class InputModel
+    {
+        [Required]
+        [EmailAddress]
+        public string Email { get; set; } = "";
+
+        [Required]
+        [DataType(DataType.Password)]
+        public string Password { get; set; } = "";
+
+        [DataType(DataType.Password)]
+        [Compare(nameof(Password), ErrorMessage = "The password and confirmation password do not match.")]
+        public string ConfirmPassword { get; set; } = "";
+    }
+}

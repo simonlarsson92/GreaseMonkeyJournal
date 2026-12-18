@@ -91,6 +91,15 @@ docker-compose up -d --build
 - **Database**: MariaDB accessible on localhost:3306
 - **MailDev (Development)**: http://localhost:1080 - View all emails sent by the application
 
+## Login and First-Run Setup
+
+The application is protected by a single login (ASP.NET Core Identity, stored in the MariaDB database).
+
+- **First run**: while no account exists, every visitor is sent to `/account/setup`. Enter an email address and a password (at least 6 characters, with an uppercase letter, a lowercase letter, a digit and a symbol) to create the account; you are signed in straight away.
+- **Single account**: once the account exists, the setup page redirects to `/account/login` and no further accounts can be created. There is no self-registration.
+- **Signing in and out**: every page, attachment download, backup download and CSV export requires a signed-in user. Use the "Log out" button at the bottom of the sidebar to sign out. After 5 failed sign-in attempts the account is locked for 5 minutes.
+- **Anonymous endpoints**: only the login and setup pages, the error page, static assets and `/health` are reachable without signing in.
+
 ## Database Schema
 
 The application includes a comprehensive schema for vehicle maintenance tracking:
@@ -137,6 +146,7 @@ The application includes a comprehensive schema for vehicle maintenance tracking
 | `APP_TITLE` | Application title | `Grease Monkey Journal` |
 | `SEQ_URL` | Seq server URL (internal) | `http://seq:5341` |
 | `SEQ_API_KEY` | Seq API key (optional) | `` |
+| `DataProtection__KeysPath` | Directory where data protection keys (used to sign login cookies) are stored. Set in `docker-compose.yml`; when unset, the framework default is used | `/app/keys` |
 
 ### Docker Network
 - **Network Name**: `greasemonkey-network`
@@ -147,6 +157,8 @@ The application includes a comprehensive schema for vehicle maintenance tracking
 - **mariadb_data** → `/var/lib/mysql`: Persistent storage for MariaDB data
 - **uploads_data** → `/app/uploads`: Log entry attachment files (photos, PDFs)
 - **seq_data**: Persistent storage for Seq logs and configuration
+- **uploads_data**: Persistent storage for log entry attachments (mounted at `/app/uploads`)
+- **dataprotection_keys**: Persistent storage for data protection keys (mounted at `/app/keys`). Keeping these keys across container restarts keeps users signed in; without the volume everyone has to log in again after a restart
 - **init.sql**: Database initialization script with schema and security setup
 
 ## Backup and Restore
