@@ -48,11 +48,17 @@
                                                 }
                                             </td>
                                             <td>
-                                                <span class="badge @(reminder.Type == "repair" ? "bg-warning" : "bg-success")">
-                                                    @reminder.Type
+                                                <span class="badge @LogEntryTypes.GetBadgeClass(reminder.Type)">
+                                                    @LogEntryTypes.GetLabel(reminder.Type)
                                                 </span>
                                             </td>
-                                            <td>@reminder.Description</td>
+                                            <td>
+                                                @reminder.Description
+                                                @if (reminder.GetRecurrenceDisplay(reminder.Vehicle?.SpeedometerType ?? SpeedometerType.None) is string recurrence)
+                                                {
+                                                    <div class="small text-muted"><i class="bi bi-arrow-repeat me-1"></i>@recurrence</div>
+                                                }
+                                            </td>
                                             <td>
                                                 @if (reminder.IsCompleted)
                                                 {
@@ -71,7 +77,7 @@
                                                 <div class="d-flex gap-2">
                                                     @if (!reminder.IsCompleted)
                                                     {
-                                                        <button type="button" class="btn btn-sm btn-success" @onclick="() => CompleteReminderAsync(reminder)">
+                                                        <button type="button" class="btn btn-sm btn-success" @onclick="() => completingReminder = reminder">
                                                             <i class="bi bi-check-circle me-1"></i>Complete
                                                         </button>
                                                     }
@@ -120,6 +126,15 @@
     </div>
 </div>
 
+@if (completingReminder != null)
+{
+    <CompleteReminderDialog @key="completingReminder.Id"
+        Reminder="completingReminder"
+        SpeedometerType="@(completingReminder.Vehicle?.SpeedometerType ?? SpeedometerType.None)"
+        OnCompleted="HandleReminderCompletedAsync"
+        OnCancel="() => completingReminder = null" />
+}
+
 @if (showSuccessMessage)
 {
     <div class="position-fixed top-0 end-0 p-3" style="z-index: 11">
@@ -152,6 +167,7 @@
     private int _currentPage = 1;
     private bool showSuccessMessage = false;
     private string successMessage = "";
+    private Reminder? completingReminder;
 
     protected override async Task OnInitializedAsync()
     {
@@ -179,32 +195,18 @@
         if (_currentPage < TotalPages) _currentPage++;
     }
 
-    private async Task CompleteReminderAsync(Reminder reminder)
+    private async Task HandleReminderCompletedAsync()
     {
-        var logDescription = $"Completed: {reminder.Description}";
-        var logDate = DateTime.Today;
-        bool recreate = false;
-        DateTime? newDueDate = null;
+        completingReminder = null;
+        remindersList = (await ReminderService.GetAllRemindersWithVehicleAsync()).OrderBy(r => r.DueDate).ToList();
+        _currentPage = 1;
+        successMessage = "Reminder completed successfully!";
+        showSuccessMessage = true;
+        StateHasChanged();
 
-        if (await JSRuntime.InvokeAsync<bool>("confirm", $"Mark reminder '{reminder.Description}' as complete and create log entry?"))
-        {
-            recreate = await JSRuntime.InvokeAsync<bool>("confirm", "Recreate this reminder with a new due date?");
-            if (recreate)
-            {
-                newDueDate = DateTime.Today.AddDays(30);
-            }
-
-            await ReminderService.CompleteReminderAsync(reminder.Id, logDescription, logDate, recreate, newDueDate);
-            remindersList = (await ReminderService.GetAllRemindersWithVehicleAsync()).OrderBy(r => r.DueDate).ToList();
-            _currentPage = 1;
-            successMessage = "Reminder completed successfully!";
-            showSuccessMessage = true;
-            StateHasChanged();
-
-            await Task.Delay(3000);
-            showSuccessMessage = false;
-            StateHasChanged();
-        }
+        await Task.Delay(3000);
+        showSuccessMessage = false;
+        StateHasChanged();
     }
 
     private async Task DeleteReminderAsync(Reminder reminder)
