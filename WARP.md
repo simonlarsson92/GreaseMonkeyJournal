@@ -206,8 +206,8 @@ Uses **xUnit** with **Moq** for mocking and **Microsoft.EntityFrameworkCore.InMe
 
 - **Service Tests** - Unit tests for business logic with mocked dependencies
   - `VehicleServiceTests.cs`, `LogEntryServiceTests.cs`, `ReminderServiceTests.cs`
-- **Component Tests** - Blazor component tests
-  - `VehiclesTests.cs`, `CreateVehicleTests.cs`, etc.
+- **Component Tests** - Blazor component tests using bUnit, with services mocked via Moq
+  - `AllRemindersTests.cs`, `CreateReminderTests.cs`, `HomeTests.cs`
 - **Integration Tests** - Dependency injection and service registration
   - `DependencyInjectionIntegrationTests.cs`
 
