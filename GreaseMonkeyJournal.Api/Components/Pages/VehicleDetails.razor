@@ -189,7 +189,7 @@
                                                 <div class="fw-semibold">@entry.Description</div>
                                                 <small class="text-muted">
                                                     @(entry.Date?.ToShortDateString() ?? "N/A")
-                                                    <span class="badge ms-1 @(string.Equals(entry.Type, "repair", StringComparison.OrdinalIgnoreCase) ? "bg-warning" : "bg-success")">@entry.Type</span>
+                                                    <span class="badge ms-1 @LogEntryTypes.GetBadgeClass(entry.Type)">@LogEntryTypes.GetLabel(entry.Type)</span>
                                                 </small>
                                             </div>
                                             <div class="text-nowrap">@FormatCurrency(entry.Cost)</div>
@@ -224,14 +224,13 @@
                                     <div class="text-muted small">Total Cost</div>
                                     <div class="fs-5 fw-semibold">@FormatCurrency(TotalCost)</div>
                                 </div>
-                                <div class="col-6 col-md-3">
-                                    <div class="text-muted small">Maintenance</div>
-                                    <div class="fs-5 fw-semibold text-success">@FormatCurrency(MaintenanceCost)</div>
-                                </div>
-                                <div class="col-6 col-md-3">
-                                    <div class="text-muted small">Repairs</div>
-                                    <div class="fs-5 fw-semibold text-warning">@FormatCurrency(RepairCost)</div>
-                                </div>
+                                @foreach (var typeCost in CostByType)
+                                {
+                                    <div class="col-6 col-md-3">
+                                        <div class="text-muted small">@typeCost.Label</div>
+                                        <div class="fs-5 fw-semibold">@FormatCurrency(typeCost.Amount)</div>
+                                    </div>
+                                }
                                 <div class="col-6 col-md-3">
                                     <div class="text-muted small">Log Entries</div>
                                     <div class="fs-5 fw-semibold">@logEntries.Count</div>
@@ -245,8 +244,10 @@
                                         <thead>
                                             <tr>
                                                 <th>Year</th>
-                                                <th>Maintenance</th>
-                                                <th>Repairs</th>
+                                                @foreach (var typeCost in CostByYear[0].Costs)
+                                                {
+                                                    <th>@typeCost.Label</th>
+                                                }
                                                 <th>Total</th>
                                             </tr>
                                         </thead>
@@ -255,8 +256,10 @@
                                             {
                                                 <tr>
                                                     <td>@row.Year</td>
-                                                    <td class="text-success">@FormatCurrency(row.Maintenance)</td>
-                                                    <td class="text-warning">@FormatCurrency(row.Repair)</td>
+                                                    @foreach (var typeCost in row.Costs)
+                                                    {
+                                                        <td>@FormatCurrency(typeCost.Amount)</td>
+                                                    }
                                                     <td class="fw-semibold">@FormatCurrency(row.Total)</td>
                                                 </tr>
                                             }
@@ -405,21 +408,8 @@
     private bool IsEditing => editModel.Id > 0;
 
     private decimal TotalCost => logEntries.Sum(e => e.Cost);
-    private decimal MaintenanceCost => logEntries.Where(e => e.Type == "maintenance").Sum(e => e.Cost);
-    private decimal RepairCost => logEntries.Where(e => e.Type == "repair").Sum(e => e.Cost);
-
-    private record YearCostRow(int Year, decimal Maintenance, decimal Repair, decimal Total);
-
-    private List<YearCostRow> CostByYear => logEntries
-        .Where(e => e.Date.HasValue)
-        .GroupBy(e => e.Date!.Value.Year)
-        .OrderByDescending(g => g.Key)
-        .Select(g => new YearCostRow(
-            g.Key,
-            g.Where(e => e.Type == "maintenance").Sum(e => e.Cost),
-            g.Where(e => e.Type == "repair").Sum(e => e.Cost),
-            g.Sum(e => e.Cost)))
-        .ToList();
+    private IReadOnlyList<TypeCost> CostByType => LogEntryTypes.GetCostByType(logEntries);
+    private IReadOnlyList<YearTypeCosts> CostByYear => LogEntryTypes.GetCostByYear(logEntries);
 
     protected override async Task OnInitializedAsync()
     {

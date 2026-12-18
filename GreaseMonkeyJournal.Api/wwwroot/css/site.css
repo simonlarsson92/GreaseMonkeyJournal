@@ -446,6 +446,11 @@ h1, h2, h3, h4, h5, h6, .navbar-brand {
 .badge.bg-success { background-color: var(--success-color) !important; }
 .badge.bg-warning { background-color: var(--warning-color) !important; color: var(--dark-color) !important; }
 .badge.bg-danger { background-color: var(--danger-color) !important; }
+.badge.bg-info { background-color: var(--info-color) !important; color: var(--dark-color) !important; }
+/* Light theme --info-color equals --success-color, so Inspection uses the brown accent to stay distinct from Maintenance */
+[data-bs-theme="light"] .badge.bg-info { background-color: var(--sidebar-text) !important; color: var(--light-color) !important; }
+/* Bootstrap's bg-dark is invisible on dark cards; outline it instead */
+[data-bs-theme="dark"] .badge.bg-dark { background-color: var(--bs-tertiary-bg) !important; color: var(--light-color) !important; border: 1px solid var(--light-color); }
 
 /* =============================================================
    JUMBOTRON

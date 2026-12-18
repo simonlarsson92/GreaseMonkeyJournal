@@ -45,8 +45,8 @@
                                             <td>@entry.Vehicle?.Make @entry.Vehicle?.Model @(entry.Vehicle?.GetIdentifierParenthetical())</td>
                                             <td>@entry.Description</td>
                                             <td>
-                                                <span class="badge @(entry.Type == "repair" ? "bg-warning" : "bg-success")">
-                                                    @entry.Type
+                                                <span class="badge @LogEntryTypes.GetBadgeClass(entry.Type)">
+                                                    @LogEntryTypes.GetLabel(entry.Type)
                                                 </span>
                                             </td>
                                             <td>@FormatCurrency(entry.Cost)</td>

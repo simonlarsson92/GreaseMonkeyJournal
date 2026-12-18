@@ -149,8 +149,9 @@ Services use **Scoped** lifetime (one instance per HTTP request) to align with E
 #### Core Models
 
 - **Vehicle** - Vehicle information (make, model, year, VIN, odometer)
-- **LogEntry** - Maintenance records (linked to Vehicle via foreign key)
-- **Reminder** - Upcoming maintenance reminders (linked to Vehicle)
+- **LogEntry** - Maintenance records of any type from `LogEntryTypes` (linked to Vehicle via foreign key)
+- **Reminder** - Upcoming reminders of any type from `LogEntryTypes` (linked to Vehicle)
+- **LogEntryTypes** - The single list of log entry and reminder types (Repair, Maintenance, Inspection, Fuel, Tyres/Parts, Other) with labels, badge classes and the per-type cost breakdown
 
 #### DbContext
 

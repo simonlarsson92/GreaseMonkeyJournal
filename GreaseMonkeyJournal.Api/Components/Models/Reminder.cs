@@ -24,7 +24,7 @@ namespace GreaseMonkeyJournal.Api.Components.Models
         public bool IsCompleted { get; set; }
 
         [Required]
-        public string Type { get; set; } = string.Empty; // e.g., Repair, Maintenance
+        public string Type { get; set; } = string.Empty; // Stored value from LogEntryTypes (e.g., repair, fuel)
         
         public decimal? DueSpeedometerReading { get; set; } // Due reading in KM or Hours based on vehicle's speedometer type
     }
