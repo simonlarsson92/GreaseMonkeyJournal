@@ -34,13 +34,6 @@
                             <DataAnnotationsValidator />
                             <ValidationSummary class="text-danger" />
 
-                            @if (errorMessage != null)
-                            {
-                                <div class="alert alert-danger" role="alert">
-                                    <i class="bi bi-exclamation-triangle me-2"></i>@errorMessage
-                                </div>
-                            }
-
                             <div class="mb-3">
                                 <label for="vehicleId" class="form-label">Vehicle *</label>
                                 <select id="vehicleId" class="form-select" @bind="reminder.VehicleId" @bind:after="OnVehicleSelected" required>
@@ -100,6 +93,13 @@
                                         <input type="number" class="form-control" id="intervalReading" @bind="reminder.RecurrenceIntervalSpeedometerUnits" min="0" />
                                     </div>
                                 }
+                            }
+
+                            @if (errorMessage != null)
+                            {
+                                <div class="alert alert-danger py-2 mb-3" role="alert">
+                                    <i class="bi bi-exclamation-triangle me-2"></i>@errorMessage
+                                </div>
                             }
 
                             <button type="submit" class="btn btn-primary w-100" disabled="@isSaving">

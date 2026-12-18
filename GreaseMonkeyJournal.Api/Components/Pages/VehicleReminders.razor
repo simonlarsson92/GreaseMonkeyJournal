@@ -114,12 +114,6 @@
                         
                         <h6>Add Reminder</h6>
                         <EditForm Model="newReminderModel" OnValidSubmit="AddReminderAsync">
-                            @if (addErrorMessage != null)
-                            {
-                                <div class="alert alert-danger" role="alert">
-                                    <i class="bi bi-exclamation-triangle me-2"></i>@addErrorMessage
-                                </div>
-                            }
                             <div class="row g-3">
                                 <div class="col-md-6">
                                     <label for="description" class="form-label">Description *</label>
@@ -165,6 +159,14 @@
                                             <input type="number" class="form-control" id="intervalReading" @bind="newRecurrenceIntervalSpeedometerUnits" min="0" />
                                         </div>
                                     }
+                                }
+                                @if (addErrorMessage != null)
+                                {
+                                    <div class="col-12">
+                                        <div class="alert alert-danger py-2 mb-0" role="alert">
+                                            <i class="bi bi-exclamation-triangle me-2"></i>@addErrorMessage
+                                        </div>
+                                    </div>
                                 }
                                 <div class="col-12">
                                     <button type="submit" class="btn btn-primary" disabled="@isSaving">
