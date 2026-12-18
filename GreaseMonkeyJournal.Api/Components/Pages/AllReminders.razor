@@ -19,6 +19,23 @@
                 <div class="card-body">
                     @if (remindersList.Any())
                     {
+                        <ul class="nav nav-pills mb-3" aria-label="Filter reminders by status">
+                            @foreach (var option in FilterOptions)
+                            {
+                                var isActive = option.Status == _filter;
+                                <li class="nav-item">
+                                    <a class="nav-link @(isActive ? "active" : "")"
+                                       aria-current="@(isActive ? "page" : null)"
+                                       href="/reminders?status=@ReminderStatusFilter.ToQueryValue(option.Status)">
+                                        @option.Label
+                                        <span class="badge @(isActive ? "bg-light text-dark" : "bg-secondary") ms-1">@formatter.Number(CountFor(option.Status))</span>
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                    }
+                    @if (filteredReminders.Any())
+                    {
                         <div class="table-responsive">
                             <table class="table table-hover">
                                 <thead>
@@ -34,15 +51,15 @@
                                 <tbody>
                                     @foreach (var reminder in PagedReminders)
                                     {
-                                        <tr class="@(IsOverdue(reminder) ? "table-danger" : IsUpcoming(reminder) ? "table-warning" : "")">
+                                        <tr class="@(ReminderStatusFilter.IsOverdue(reminder, DateTime.Today) ? "table-danger" : ReminderStatusFilter.IsDueSoon(reminder, DateTime.Today) ? "table-warning" : "")">
                                             <td>@reminder.Vehicle?.Make @reminder.Vehicle?.Model @(reminder.Vehicle?.GetIdentifierParenthetical())</td>
                                             <td>
                                                 @formatter.ShortDate(reminder.DueDate)
-                                                @if (IsOverdue(reminder))
+                                                @if (ReminderStatusFilter.IsOverdue(reminder, DateTime.Today))
                                                 {
                                                     <i class="bi bi-exclamation-triangle text-danger ms-1" title="Overdue"></i>
                                                 }
-                                                else if (IsUpcoming(reminder))
+                                                else if (ReminderStatusFilter.IsDueSoon(reminder, DateTime.Today))
                                                 {
                                                     <i class="bi bi-clock text-warning ms-1" title="Due soon"></i>
                                                 }
@@ -98,7 +115,7 @@
                         {
                             <div class="d-flex justify-content-between align-items-center mt-3">
                                 <small class="text-muted">
-                                    Showing @PageStart&ndash;@PageEnd of @remindersList.Count entries
+                                    Showing @PageStart&ndash;@PageEnd of @filteredReminders.Count entries
                                 </small>
                                 <nav aria-label="Reminders pagination">
                                     <ul class="pagination pagination-sm mb-0">
@@ -115,6 +132,13 @@
                                 </nav>
                             </div>
                         }
+                    }
+                    else if (remindersList.Any())
+                    {
+                        <div class="alert alert-info" role="alert">
+                            <i class="bi bi-info-circle me-2"></i>
+                            @EmptyFilterMessage
+                        </div>
                     }
                     else
                     {
@@ -170,14 +194,37 @@
     [Inject] private IJSRuntime JSRuntime { get; set; } = default!;
     [Inject] private IUserSettingsService UserSettingsService { get; set; } = default!;
 
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "status")]
+    public string? Status { get; set; }
+
     private const int PageSize = 25;
 
-    private List<Reminder> remindersList = new();
-    private IEnumerable<Reminder> PagedReminders => remindersList.Skip((_currentPage - 1) * PageSize).Take(PageSize);
-    private int TotalPages => (int)Math.Ceiling(remindersList.Count / (double)PageSize);
-    private int PageStart => remindersList.Any() ? (_currentPage - 1) * PageSize + 1 : 0;
-    private int PageEnd => Math.Min(_currentPage * PageSize, remindersList.Count);
+    private static readonly (ReminderStatus Status, string Label)[] FilterOptions =
+    {
+        (ReminderStatus.Overdue, "Overdue"),
+        (ReminderStatus.DueSoon, "Due soon"),
+        (ReminderStatus.Pending, "Pending"),
+        (ReminderStatus.Completed, "Completed"),
+        (ReminderStatus.All, "All")
+    };
 
+    private List<Reminder> remindersList = new();
+    private List<Reminder> filteredReminders = new();
+    private IEnumerable<Reminder> PagedReminders => filteredReminders.Skip((_currentPage - 1) * PageSize).Take(PageSize);
+    private int TotalPages => (int)Math.Ceiling(filteredReminders.Count / (double)PageSize);
+    private int PageStart => filteredReminders.Any() ? (_currentPage - 1) * PageSize + 1 : 0;
+    private int PageEnd => Math.Min(_currentPage * PageSize, filteredReminders.Count);
+
+    private string EmptyFilterMessage => _filter switch
+    {
+        ReminderStatus.Overdue => "No overdue reminders.",
+        ReminderStatus.DueSoon => "No reminders due in the next 7 days.",
+        ReminderStatus.Completed => "No completed reminders.",
+        _ => "No pending reminders."
+    };
+
+    private ReminderStatus _filter = ReminderStatus.Pending;
     private int _currentPage = 1;
     private bool showSuccessMessage = false;
     private string successMessage = "";
@@ -191,18 +238,33 @@
     protected override async Task OnInitializedAsync()
     {
         formatter = await UserSettingsService.GetDisplayFormatterAsync();
+        await LoadRemindersAsync();
+    }
+
+    protected override void OnParametersSet()
+    {
+        _filter = ReminderStatusFilter.Parse(Status);
+        _currentPage = 1;
+        ApplyFilter();
+    }
+
+    private async Task LoadRemindersAsync()
+    {
         var reminders = await ReminderService.GetAllRemindersWithVehicleAsync();
         remindersList = reminders.OrderBy(r => r.DueDate).ToList();
+        ApplyFilter();
     }
 
-    private bool IsOverdue(Reminder reminder)
+    private void ApplyFilter()
     {
-        return !reminder.IsCompleted && reminder.DueDate < DateTime.Today;
+        var today = DateTime.Today;
+        filteredReminders = remindersList.Where(r => ReminderStatusFilter.Matches(r, _filter, today)).ToList();
     }
 
-    private bool IsUpcoming(Reminder reminder)
+    private int CountFor(ReminderStatus status)
     {
-        return !reminder.IsCompleted && reminder.DueDate >= DateTime.Today && reminder.DueDate <= DateTime.Today.AddDays(7);
+        var today = DateTime.Today;
+        return remindersList.Count(r => ReminderStatusFilter.Matches(r, status, today));
     }
 
     private void PreviousPage()
@@ -218,7 +280,7 @@
     private async Task HandleReminderCompletedAsync()
     {
         completingReminder = null;
-        remindersList = (await ReminderService.GetAllRemindersWithVehicleAsync()).OrderBy(r => r.DueDate).ToList();
+        await LoadRemindersAsync();
         _currentPage = 1;
         successMessage = "Reminder completed successfully!";
         showSuccessMessage = true;
@@ -245,7 +307,7 @@
     private async Task HandleReminderSaved(Reminder reminder)
     {
         await ReminderService.UpdateReminderAsync(reminder);
-        remindersList = (await ReminderService.GetAllRemindersWithVehicleAsync()).OrderBy(r => r.DueDate).ToList();
+        await LoadRemindersAsync();
         _currentPage = 1;
         successMessage = "Reminder updated successfully!";
         showSuccessMessage = true;
@@ -274,7 +336,7 @@
         if (await JSRuntime.InvokeAsync<bool>("confirm", $"Delete reminder '{reminder.Description}'?"))
         {
             await ReminderService.DeleteReminderAsync(reminder.Id);
-            remindersList = (await ReminderService.GetAllRemindersWithVehicleAsync()).OrderBy(r => r.DueDate).ToList();
+            await LoadRemindersAsync();
             _currentPage = 1;
             successMessage = "Reminder deleted successfully!";
             showSuccessMessage = true;

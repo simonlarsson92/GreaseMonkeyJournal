@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 using GreaseMonkeyJournal.Api.Components.Models;
 using GreaseMonkeyJournal.Api.Components.Services;
@@ -9,14 +10,14 @@ namespace GreaseMonkeyJournal.Tests.Components;
 
 public class HomeTests : BunitContext
 {
-    private void RegisterServices(List<Vehicle> vehicles, List<LogEntry> entries)
+    private void RegisterServices(List<Vehicle> vehicles, List<LogEntry> entries, List<Reminder>? reminderList = null)
     {
         var vehicleService = new Mock<IVehicleService>();
         vehicleService.Setup(s => s.GetAllAsync()).ReturnsAsync(vehicles);
         var logs = new Mock<ILogEntryService>();
         logs.Setup(s => s.GetAllAsync()).ReturnsAsync(entries);
         var reminders = new Mock<IReminderService>();
-        reminders.Setup(s => s.GetAllRemindersWithVehicleAsync()).ReturnsAsync(new List<Reminder>());
+        reminders.Setup(s => s.GetAllRemindersWithVehicleAsync()).ReturnsAsync(reminderList ?? new List<Reminder>());
         var settings = new Mock<IUserSettingsService>();
         settings.Setup(s => s.GetCurrencyCodeAsync()).ReturnsAsync("USD");
         settings.Setup(s => s.GetDisplayFormatterAsync()).ReturnsAsync(new DisplayFormatter("en-US", "USD"));
@@ -101,5 +102,70 @@ public class HomeTests : BunitContext
         var cut = RenderWithVehicle(new Vehicle { Id = 2, Year = 2020, Make = "Toyota", Model = "Corolla", VehicleType = VehicleType.Car, Registration = "ABC123" });
 
         Assert.Equal("ABC123", cut.Find(".list-group-item-action small.text-muted").TextContent);
+    }
+
+    private IRenderedComponent<Home> RenderWithReminders(List<Reminder> reminders)
+    {
+        RegisterServices(new List<Vehicle> { new() { Id = 1, Make = "Volvo", Model = "BM", Year = 1975 } }, new List<LogEntry>(), reminders);
+        return Render<Home>();
+    }
+
+    private static Reminder Make(int daysFromToday, bool completed = false) => new()
+    {
+        VehicleId = 1,
+        Description = $"Task {daysFromToday}",
+        DueDate = DateTime.Today.AddDays(daysFromToday),
+        IsCompleted = completed,
+        Type = "maintenance"
+    };
+
+    private static IElement SummaryCard(IRenderedComponent<Home> cut, string label) =>
+        cut.FindAll(".row.mb-4 > div > .card")
+            .Single(c => c.QuerySelector("p.text-muted")!.TextContent.Trim() == label);
+
+    [Fact]
+    public void OverdueCard_ShowsCount_WithDangerStyling_AndLink()
+    {
+        var reminders = new List<Reminder> { Make(-5), Make(-1), Make(0), Make(10), Make(-3, completed: true) };
+
+        var cut = RenderWithReminders(reminders);
+
+        var card = SummaryCard(cut, "Overdue");
+        Assert.Equal("2", card.QuerySelector("h3")!.TextContent.Trim());
+        Assert.Contains("border-danger", card.ClassList);
+        Assert.Contains("text-danger", card.QuerySelector("h3")!.ClassList);
+        Assert.Contains("text-danger", card.QuerySelector("i.bi")!.ClassList);
+        Assert.Contains("btn-outline-danger", card.QuerySelector("a")!.ClassList);
+        Assert.Equal("/reminders?status=overdue", card.QuerySelector("a")!.GetAttribute("href"));
+        Assert.Equal(4, cut.FindAll(".row.mb-4 > .col-md-3").Count);
+    }
+
+    [Fact]
+    public void OverdueCard_AtZero_HasNeutralStyling()
+    {
+        var reminders = new List<Reminder> { Make(0), Make(10), Make(-3, completed: true) };
+
+        var cut = RenderWithReminders(reminders);
+
+        var card = SummaryCard(cut, "Overdue");
+        Assert.Equal("0", card.QuerySelector("h3")!.TextContent.Trim());
+        Assert.DoesNotContain("border-danger", card.ClassList);
+        Assert.DoesNotContain("text-danger", card.QuerySelector("h3")!.ClassList);
+        Assert.DoesNotContain("text-danger", card.QuerySelector("i.bi")!.ClassList);
+        Assert.Contains("text-muted", card.QuerySelector("i.bi")!.ClassList);
+        Assert.DoesNotContain("btn-outline-danger", card.QuerySelector("a")!.ClassList);
+        Assert.Contains("btn-outline-secondary", card.QuerySelector("a")!.ClassList);
+    }
+
+    [Fact]
+    public void ActiveRemindersCard_CountsAllNonCompleted_AndLinksToReminders()
+    {
+        var reminders = new List<Reminder> { Make(-5), Make(-1), Make(0), Make(10), Make(-3, completed: true) };
+
+        var cut = RenderWithReminders(reminders);
+
+        var card = SummaryCard(cut, "Active Reminders");
+        Assert.Equal("4", card.QuerySelector("h3")!.TextContent.Trim());
+        Assert.Equal("/reminders", card.QuerySelector("a")!.GetAttribute("href"));
     }
 }
