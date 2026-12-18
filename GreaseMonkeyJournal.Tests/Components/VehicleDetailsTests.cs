@@ -20,6 +20,8 @@ public class VehicleDetailsTests : BunitContext
         logs.Setup(s => s.GetByVehicleIdAsync(VehicleId)).ReturnsAsync(entries);
         var cards = new Mock<IVehicleInfoCardService>();
         cards.Setup(s => s.GetByVehicleIdAsync(VehicleId)).ReturnsAsync(new List<VehicleInfoCard>());
+        var parts = new Mock<IVehiclePartService>();
+        parts.Setup(s => s.GetByVehicleIdAsync(VehicleId)).ReturnsAsync(new List<VehiclePart>());
         var reminders = new Mock<IReminderService>();
         reminders.Setup(s => s.GetRemindersForVehicleAsync(VehicleId)).ReturnsAsync(new List<Reminder>());
         var settings = new Mock<IUserSettingsService>();
@@ -28,6 +30,7 @@ public class VehicleDetailsTests : BunitContext
         Services.AddSingleton(vehicles.Object);
         Services.AddSingleton(logs.Object);
         Services.AddSingleton(cards.Object);
+        Services.AddSingleton(parts.Object);
         Services.AddSingleton(reminders.Object);
         Services.AddSingleton(settings.Object);
         Services.AddSingleton(Mock.Of<ILogAttachmentService>());

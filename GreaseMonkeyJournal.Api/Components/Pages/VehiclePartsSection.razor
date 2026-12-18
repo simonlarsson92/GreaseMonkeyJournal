@@ -1,0 +1,195 @@
+@using System.Globalization
+
+<div class="card">
+    <div class="card-header">
+        <h5 class="card-title mb-0">
+            <i class="bi bi-box-seam me-2"></i>Parts &amp; consumables (@parts.Count)
+        </h5>
+    </div>
+    <div class="card-body">
+        @if (parts.Any())
+        {
+            <div class="table-responsive mb-4">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Part number</th>
+                            <th>Supplier</th>
+                            <th>Last price</th>
+                            <th>Qty per service</th>
+                            <th>Notes</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var part in parts)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@part.Name</td>
+                                <td>@DisplayOrDash(part.PartNumber)</td>
+                                <td>@DisplayOrDash(part.Supplier)</td>
+                                <td class="text-nowrap">@(part.LastPrice.HasValue ? FormatCurrency(part.LastPrice.Value) : "-")</td>
+                                <td class="text-nowrap">@FormatQuantity(part)</td>
+                                <td style="white-space:pre-wrap">@DisplayOrDash(part.Notes)</td>
+                                <td class="text-end">
+                                    <div class="d-flex gap-1 justify-content-end">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => StartEdit(part)" title="Edit">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => DeletePartAsync(part)" title="Delete">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="alert alert-info" role="alert">
+                <i class="bi bi-info-circle me-2"></i>
+                No parts added yet. Add one below (e.g. engine oil, an oil filter, or wiper blades).
+            </div>
+        }
+
+        <hr class="my-4" />
+
+        <h6>@(IsEditing ? "Edit Part" : "Add Part")</h6>
+        <EditForm Model="editModel" OnValidSubmit="SavePartAsync">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" />
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label for="partName" class="form-label">Name *</label>
+                    <input type="text" class="form-control" id="partName" @bind="editModel.Name" maxlength="100" required />
+                </div>
+                <div class="col-md-4">
+                    <label for="partNumber" class="form-label">Part number</label>
+                    <input type="text" class="form-control" id="partNumber" @bind="editModel.PartNumber" maxlength="100" />
+                </div>
+                <div class="col-md-4">
+                    <label for="partSupplier" class="form-label">Supplier</label>
+                    <input type="text" class="form-control" id="partSupplier" @bind="editModel.Supplier" maxlength="100" />
+                </div>
+                <div class="col-md-4">
+                    <label for="partLastPrice" class="form-label">Last price</label>
+                    <input type="number" class="form-control" id="partLastPrice" @bind="editModel.LastPrice" min="0" step="any" />
+                </div>
+                <div class="col-md-4">
+                    <label for="partQuantity" class="form-label">Quantity per service</label>
+                    <input type="number" class="form-control" id="partQuantity" @bind="editModel.QuantityPerService" min="0" step="any" />
+                </div>
+                <div class="col-md-4">
+                    <label for="partUnit" class="form-label">Unit</label>
+                    <input type="text" class="form-control" id="partUnit" @bind="editModel.Unit" maxlength="20" placeholder="e.g. L, pcs" />
+                </div>
+                <div class="col-12">
+                    <label for="partNotes" class="form-label">Notes</label>
+                    <textarea class="form-control" id="partNotes" rows="2" maxlength="2000" @bind="editModel.Notes"></textarea>
+                </div>
+                <div class="col-12 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi @(IsEditing ? "bi-check-circle" : "bi-plus-circle") me-2"></i>@(IsEditing ? "Save Changes" : "Add Part")
+                    </button>
+                    @if (IsEditing)
+                    {
+                        <button type="button" class="btn btn-secondary" @onclick="CancelEdit">Cancel</button>
+                    }
+                </div>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int VehicleId { get; set; }
+    [Parameter] public Func<decimal, string> FormatCurrency { get; set; } = default!;
+    [Parameter] public EventCallback<string> OnChanged { get; set; }
+    [Inject] private IVehiclePartService PartService { get; set; } = default!;
+    [Inject] private IJSRuntime JS { get; set; } = default!;
+
+    private List<VehiclePart> parts = new();
+    private VehiclePart editModel = new();
+
+    private bool IsEditing => editModel.Id > 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        parts = await PartService.GetByVehicleIdAsync(VehicleId);
+    }
+
+    private static string DisplayOrDash(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? "-" : value;
+
+    private static string FormatQuantity(VehiclePart part)
+    {
+        if (!part.QuantityPerService.HasValue)
+            return "-";
+        var quantity = part.QuantityPerService.Value.ToString("0.###", CultureInfo.InvariantCulture);
+        return string.IsNullOrWhiteSpace(part.Unit) ? quantity : $"{quantity} {part.Unit}";
+    }
+
+    private void StartEdit(VehiclePart part)
+    {
+        editModel = new VehiclePart
+        {
+            Id = part.Id,
+            VehicleId = part.VehicleId,
+            Name = part.Name,
+            PartNumber = part.PartNumber,
+            Supplier = part.Supplier,
+            LastPrice = part.LastPrice,
+            QuantityPerService = part.QuantityPerService,
+            Unit = part.Unit,
+            Notes = part.Notes
+        };
+    }
+
+    private void CancelEdit()
+    {
+        editModel = new VehiclePart();
+    }
+
+    private async Task SavePartAsync()
+    {
+        if (string.IsNullOrWhiteSpace(editModel.Name))
+            return;
+
+        editModel.VehicleId = VehicleId;
+
+        string message;
+        if (editModel.Id > 0)
+        {
+            await PartService.UpdateAsync(editModel);
+            message = "Part updated successfully!";
+        }
+        else
+        {
+            await PartService.AddAsync(editModel);
+            message = "Part added successfully!";
+        }
+
+        editModel = new VehiclePart();
+        parts = await PartService.GetByVehicleIdAsync(VehicleId);
+        StateHasChanged();
+        await OnChanged.InvokeAsync(message);
+    }
+
+    private async Task DeletePartAsync(VehiclePart part)
+    {
+        var confirmed = await JS.InvokeAsync<bool>("confirm", $"Delete part \"{part.Name}\"?");
+        if (!confirmed)
+            return;
+
+        await PartService.DeleteAsync(part.Id);
+        if (editModel.Id == part.Id)
+            editModel = new VehiclePart();
+        parts = await PartService.GetByVehicleIdAsync(VehicleId);
+        StateHasChanged();
+        await OnChanged.InvokeAsync("Part deleted.");
+    }
+}

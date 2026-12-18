@@ -27,6 +27,7 @@ public static class ServiceCollectionExtensions
 
         // Register vehicle information card services
         services.AddScoped<IVehicleInfoCardService, VehicleInfoCardService>();
+        services.AddScoped<IVehiclePartService, VehiclePartService>();
 
         // Register user settings service
         services.AddScoped<IUserSettingsService, UserSettingsService>();
@@ -45,6 +46,9 @@ public static class ServiceCollectionExtensions
 
         // Register backup export service
         services.AddScoped<IBackupService, BackupService>();
+
+        // Register CSV export service (depends on ILogEntryService and IVehicleService)
+        services.AddScoped<ILogExportService, LogExportService>();
 
         return services;
     }

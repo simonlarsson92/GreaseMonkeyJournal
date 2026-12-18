@@ -28,4 +28,7 @@ public class Vehicle
 
     // Navigation property for information cards
     public ICollection<VehicleInfoCard> InfoCards { get; set; } = new List<VehicleInfoCard>();
+
+    // Navigation property for parts and consumables
+    public ICollection<VehiclePart> Parts { get; set; } = new List<VehiclePart>();
 }
