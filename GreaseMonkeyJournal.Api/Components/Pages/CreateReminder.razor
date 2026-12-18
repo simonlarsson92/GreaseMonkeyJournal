@@ -100,6 +100,7 @@
 }
 
 @code {
+    [SupplyParameterFromQuery(Name = "vehicleId")] public string? VehicleIdQuery { get; set; }
     [Inject] private IReminderService ReminderService { get; set; } = default!;
     [Inject] private IVehicleService VehicleService { get; set; } = default!;
     [Inject] private NavigationManager NavigationManager { get; set; } = default!;
@@ -113,6 +114,12 @@
     protected override async Task OnInitializedAsync()
     {
         vehicles = await VehicleService.GetAllAsync();
+        var preselected = VehicleOverview.ResolvePreselectedVehicle(VehicleIdQuery, vehicles);
+        if (preselected != null)
+        {
+            reminder.VehicleId = preselected.Id;
+            selectedVehicle = preselected;
+        }
         isLoading = false;
     }
 
