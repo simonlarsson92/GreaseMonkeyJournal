@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace GreaseMonkeyJournal.Migrations
 {
     [DbContext(typeof(VehicleLogDbContext))]
-    [Migration("20261218112434_AddVehicleIsArchived")]
+    [Migration("20261218182250_AddVehicleIsArchived")]
     partial class AddVehicleIsArchived
     {
         /// <inheritdoc />
@@ -158,6 +158,15 @@ namespace GreaseMonkeyJournal.Migrations
 
                     b.Property<bool>("IsCompleted")
                         .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("IsRecurring")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<int?>("RecurrenceIntervalDays")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("RecurrenceIntervalSpeedometerUnits")
+                        .HasColumnType("decimal(65,30)");
 
                     b.Property<string>("Type")
                         .IsRequired()
