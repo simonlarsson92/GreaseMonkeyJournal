@@ -34,13 +34,20 @@
                             <DataAnnotationsValidator />
                             <ValidationSummary class="text-danger" />
 
+                            @if (errorMessage != null)
+                            {
+                                <div class="alert alert-danger" role="alert">
+                                    <i class="bi bi-exclamation-triangle me-2"></i>@errorMessage
+                                </div>
+                            }
+
                             <div class="mb-3">
                                 <label for="vehicleId" class="form-label">Vehicle *</label>
                                 <select id="vehicleId" class="form-select" @bind="reminder.VehicleId" @bind:after="OnVehicleSelected" required>
                                     <option value="0">Select a vehicle...</option>
                                     @foreach (var vehicle in vehicles)
                                     {
-                                        <option value="@vehicle.Id">@vehicle.Year @vehicle.Make @vehicle.Model (@vehicle.Registration)</option>
+                                        <option value="@vehicle.Id">@vehicle.Year @vehicle.Make @vehicle.Model @(vehicle.GetIdentifierParenthetical())</option>
                                     }
                                 </select>
                             </div>
@@ -54,8 +61,10 @@
                                 <label for="type" class="form-label">Type *</label>
                                 <select id="type" class="form-select" @bind="reminder.Type" required>
                                     <option value="">Select type...</option>
-                                    <option value="repair">Repair</option>
-                                    <option value="maintenance">Maintenance</option>
+                                    @foreach (var type in LogEntryTypes.All)
+                                    {
+                                        <option value="@type.Value">@type.Label</option>
+                                    }
                                 </select>
                             </div>
 
@@ -70,6 +79,27 @@
                                     <label for="dueReading" class="form-label">Due @GetSpeedometerLabel(selectedVehicle.SpeedometerType)</label>
                                     <input type="number" class="form-control" id="dueReading" @bind="reminder.DueSpeedometerReading" step="0.01" />
                                 </div>
+                            }
+
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="checkbox" id="isRecurring" @bind="reminder.IsRecurring" />
+                                <label class="form-check-label" for="isRecurring">Recurring</label>
+                            </div>
+
+                            @if (reminder.IsRecurring)
+                            {
+                                <div class="mb-3">
+                                    <label for="intervalDays" class="form-label">Every (days)</label>
+                                    <input type="number" class="form-control" id="intervalDays" @bind="reminder.RecurrenceIntervalDays" min="1" />
+                                </div>
+
+                                @if (selectedVehicle != null && selectedVehicle.SpeedometerType != SpeedometerType.None)
+                                {
+                                    <div class="mb-3">
+                                        <label for="intervalReading" class="form-label">Every (@(selectedVehicle.SpeedometerType == SpeedometerType.Hours ? "hours" : "km"))</label>
+                                        <input type="number" class="form-control" id="intervalReading" @bind="reminder.RecurrenceIntervalSpeedometerUnits" min="0" />
+                                    </div>
+                                }
                             }
 
                             <button type="submit" class="btn btn-primary w-100">
@@ -100,6 +130,7 @@
 }
 
 @code {
+    [SupplyParameterFromQuery(Name = "vehicleId")] public string? VehicleIdQuery { get; set; }
     [Inject] private IReminderService ReminderService { get; set; } = default!;
     [Inject] private IVehicleService VehicleService { get; set; } = default!;
     [Inject] private NavigationManager NavigationManager { get; set; } = default!;
@@ -109,10 +140,17 @@
     private Vehicle? selectedVehicle;
     private bool isLoading = true;
     private bool showSuccessMessage = false;
+    private string? errorMessage;
 
     protected override async Task OnInitializedAsync()
     {
         vehicles = await VehicleService.GetAllAsync();
+        var preselected = VehicleOverview.ResolvePreselectedVehicle(VehicleIdQuery, vehicles);
+        if (preselected != null)
+        {
+            reminder.VehicleId = preselected.Id;
+            selectedVehicle = preselected;
+        }
         isLoading = false;
     }
 
@@ -129,7 +167,21 @@
         }
 
         reminder.IsCompleted = false;
-        await ReminderService.AddReminderAsync(reminder);
+        if (selectedVehicle == null || selectedVehicle.SpeedometerType == SpeedometerType.None)
+        {
+            reminder.RecurrenceIntervalSpeedometerUnits = null;
+        }
+
+        try
+        {
+            await ReminderService.AddReminderAsync(reminder);
+        }
+        catch (ArgumentException ex)
+        {
+            errorMessage = ex.ParamName == null ? ex.Message : ex.Message.Replace($" (Parameter '{ex.ParamName}')", string.Empty);
+            return;
+        }
+        errorMessage = null;
         showSuccessMessage = true;
         reminder = new() { DueDate = DateTime.Today.AddDays(30) };
         selectedVehicle = null;
