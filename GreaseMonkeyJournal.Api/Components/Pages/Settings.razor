@@ -30,6 +30,11 @@
                                 @onclick=@(() => activeTab = "notifications")>
                             <i class="bi bi-bell me-1"></i>Notifications
                         </button>
+                        <button type="button"
+                                class="btn btn-sm rounded-pill @(activeTab == "backup" ? "btn-primary" : "btn-outline-primary")"
+                                @onclick=@(() => activeTab = "backup")>
+                            <i class="bi bi-archive me-1"></i>Backup
+                        </button>
                     </div>
 
                     @* ── General tab ───────────────────────────── *@
@@ -169,6 +174,22 @@
                                 </div>
                             </EditForm>
                         }
+                    </div>
+
+                    @* ── Backup tab ────────────────────────────── *@
+                    <div class="@(activeTab == "backup" ? "" : "d-none")">
+                        <p>
+                            Download everything in one zip file: vehicles, log entries, reminders, info cards,
+                            notification settings and attachment files.
+                        </p>
+                        <div class="alert alert-info py-2 mb-4 small">
+                            <i class="bi bi-info-circle me-2"></i>Importing this archive in the app isn't supported yet.
+                            To back up and restore a whole installation, use the volume-based steps under
+                            <strong>Backup and Restore</strong> in the README.
+                        </div>
+                        <a href="/api/backup" download class="btn btn-primary">
+                            <i class="bi bi-download me-1"></i>Download backup
+                        </a>
                     </div>
 
                 </div>
