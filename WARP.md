@@ -126,11 +126,16 @@ The application follows a **service layer pattern** with interface-based depende
 2. **ILogEntryService** / **LogEntryService**
    - Handles maintenance log entries
    - Methods include vehicle-specific queries: `GetByVehicleIdAsync()`
+   - Log entries can be deleted from the VehicleLog page (Delete button with a browser confirm per row)
 
 3. **IReminderService** / **ReminderService**
    - Manages maintenance reminders
    - Has dependency on `ILogEntryService` for completing reminders
    - Special method: `CompleteReminderAsync()` marks reminder complete and creates log entry
+
+4. **ILogAttachmentService** / **LogAttachmentService**
+   - Stores log entry attachment files under `uploads/` in the content root
+   - `DeleteByLogEntryIdAsync()` removes an entry's attachment files and rows; call it before deleting the log entry
 
 #### Dependency Injection
 
