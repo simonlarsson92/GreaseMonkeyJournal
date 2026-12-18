@@ -255,32 +255,31 @@ namespace GreaseMonkeyJournal.Api.Components.Services
             if (reminder == null)
                 throw new ArgumentNullException(nameof(reminder));
                 
+            Reminder? existing;
             try
             {
-                var existing = await _context.Reminders.FindAsync(reminder.Id);
-                if (existing == null)
-                    throw new InvalidOperationException($"Reminder with ID {reminder.Id} not found in the database.");
-
-                existing.Description = reminder.Description;
-                existing.Type = reminder.Type;
-                existing.DueDate = reminder.DueDate;
-                existing.DueSpeedometerReading = reminder.DueSpeedometerReading;
-                await _context.SaveChangesAsync();
+                existing = await _context.Reminders.FindAsync(reminder.Id);
+                if (existing != null)
+                {
+                    existing.Description = reminder.Description;
+                    existing.Type = reminder.Type;
+                    existing.DueDate = reminder.DueDate;
+                    existing.DueSpeedometerReading = reminder.DueSpeedometerReading;
+                    await _context.SaveChangesAsync();
+                }
             }
             catch (DbUpdateException)
             {
                 // Re-throw database-specific exceptions as-is for proper handling upstream
                 throw;
             }
-            catch (InvalidOperationException)
-            {
-                // Re-throw the not-found exception without wrapping it
-                throw;
-            }
             catch (Exception ex)
             {
                 throw new InvalidOperationException("Failed to update the reminder in the database.", ex);
             }
+
+            if (existing == null)
+                throw new InvalidOperationException($"Reminder with ID {reminder.Id} not found in the database.");
         }
 
         /// <inheritdoc />
