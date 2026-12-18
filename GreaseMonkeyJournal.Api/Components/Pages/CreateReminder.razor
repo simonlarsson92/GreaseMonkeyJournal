@@ -136,7 +136,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        vehicles = await VehicleService.GetAllAsync();
+        vehicles = await VehicleService.GetActiveAsync();
         var preselected = VehicleOverview.ResolvePreselectedVehicle(VehicleIdQuery, vehicles);
         if (preselected != null)
         {

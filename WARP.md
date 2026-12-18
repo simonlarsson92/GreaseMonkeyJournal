@@ -121,11 +121,13 @@ The application follows a **service layer pattern** with interface-based depende
 
 1. **IVehicleService** / **VehicleService**
    - Manages CRUD operations for vehicles
-   - Methods: `GetAllAsync()`, `GetByIdAsync()`, `AddAsync()`, `UpdateAsync()`, `DeleteAsync()`
+   - Methods: `GetAllAsync()`, `GetActiveAsync()`, `GetByIdAsync()`, `AddAsync()`, `UpdateAsync()`, `SetArchivedAsync()`, `DeleteAsync()`
+   - `GetAllAsync()` includes archived vehicles; `GetActiveAsync()` returns only non-archived ones
 
 2. **ILogEntryService** / **LogEntryService**
    - Handles maintenance log entries
    - Methods include vehicle-specific queries: `GetByVehicleIdAsync()`
+   - Log entries can be deleted from the VehicleLog page (Delete button with a browser confirm per row)
 
 3. **IReminderService** / **ReminderService**
    - Manages maintenance reminders
@@ -138,7 +140,11 @@ The application follows a **service layer pattern** with interface-based depende
    - Read-only export of every table (as JSON) plus attachment files into one streamed zip with a `manifest.json`
    - Exposed as `GET /api/backup` in `Program.cs` (the Settings → Backup "Download backup" link)
 
-5. **ILogExportService** / **LogExportService**
+5. **ILogAttachmentService** / **LogAttachmentService**
+   - Stores log entry attachment files under `uploads/` in the content root
+   - `DeleteByLogEntryIdAsync()` removes an entry's attachment files and rows; call it before deleting the log entry
+
+6. **ILogExportService** / **LogExportService**
    - Builds CSV exports of maintenance log entries (UTF-8 with BOM, RFC 4180 quoting, formula-injection guard)
    - Served by the `GET /api/logs/export?vehicleId={id}` endpoint in `Program.cs`; omit `vehicleId` to export all vehicles
    - Used by the "Export CSV" button on the Log Entries page
@@ -159,7 +165,7 @@ Services use **Scoped** lifetime (one instance per HTTP request) to align with E
 
 #### Core Models
 
-- **Vehicle** - Vehicle information (make, model, year, VIN, odometer)
+- **Vehicle** - Vehicle information (make, model, year, VIN, odometer). Its `IsArchived` flag hides a sold or retired vehicle from everyday views (dashboard, vehicle dropdowns, all-reminders page, reminder emails) while keeping its logs and reminders
 - **LogEntry** - Maintenance records of any type from `LogEntryTypes` (linked to Vehicle via foreign key)
 - **Reminder** - Upcoming reminders of any type from `LogEntryTypes` (linked to Vehicle)
 - **LogEntryTypes** - The single list of log entry and reminder types (Repair, Maintenance, Inspection, Fuel, Tyres/Parts, Other) with labels, badge classes and the per-type cost breakdown

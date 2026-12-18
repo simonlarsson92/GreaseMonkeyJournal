@@ -181,4 +181,88 @@ public class VehicleServiceTests
         // Act & Assert
         await Assert.ThrowsAsync<ArgumentNullException>(() => service.UpdateAsync(null!));
     }
+
+    [Fact]
+    public async Task GetActiveAsync_ExcludesArchivedVehicles()
+    {
+        // Arrange
+        using var context = GetDbContext();
+        context.Vehicles.Find(2)!.IsArchived = true;
+        context.SaveChanges();
+        var mockLogger = new Mock<ILogger<VehicleService>>();
+        IVehicleService service = new VehicleService(context, mockLogger.Object);
+
+        // Act
+        var result = await service.GetActiveAsync();
+
+        // Assert
+        var vehicle = Assert.Single(result);
+        Assert.Equal("Toyota", vehicle.Make);
+    }
+
+    [Fact]
+    public async Task GetAllAsync_IncludesArchivedVehicles()
+    {
+        // Arrange
+        using var context = GetDbContext();
+        context.Vehicles.Find(2)!.IsArchived = true;
+        context.SaveChanges();
+        var mockLogger = new Mock<ILogger<VehicleService>>();
+        IVehicleService service = new VehicleService(context, mockLogger.Object);
+
+        // Act
+        var result = await service.GetAllAsync();
+
+        // Assert
+        Assert.Equal(2, result.Count);
+        Assert.Contains(result, v => v.Make == "Honda" && v.IsArchived);
+    }
+
+    [Fact]
+    public async Task SetArchivedAsync_ArchivesAndUnarchives_KeepingLogsAndReminders()
+    {
+        // Arrange
+        using var context = GetDbContext();
+        context.LogEntries.Add(new LogEntry { Id = 1, VehicleId = 1, Date = DateTime.Today, Description = "Oil change", Type = "service" });
+        context.Reminders.Add(new Reminder { Id = 1, VehicleId = 1, Description = "Inspection", DueDate = DateTime.Today.AddDays(30), Type = "inspection" });
+        context.SaveChanges();
+        var mockLogger = new Mock<ILogger<VehicleService>>();
+        IVehicleService service = new VehicleService(context, mockLogger.Object);
+
+        // Act & Assert: archive
+        await service.SetArchivedAsync(1, true);
+        Assert.True((await context.Vehicles.FindAsync(1))!.IsArchived);
+        Assert.Equal(1, await context.LogEntries.CountAsync(l => l.VehicleId == 1));
+        Assert.Equal(1, await context.Reminders.CountAsync(r => r.VehicleId == 1));
+
+        // Act & Assert: unarchive
+        await service.SetArchivedAsync(1, false);
+        Assert.False((await context.Vehicles.FindAsync(1))!.IsArchived);
+        Assert.Equal(1, await context.LogEntries.CountAsync(l => l.VehicleId == 1));
+        Assert.Equal(1, await context.Reminders.CountAsync(r => r.VehicleId == 1));
+    }
+
+    [Fact]
+    public async Task SetArchivedAsync_WithInvalidId_ThrowsArgumentException()
+    {
+        // Arrange
+        using var context = GetDbContext();
+        var mockLogger = new Mock<ILogger<VehicleService>>();
+        IVehicleService service = new VehicleService(context, mockLogger.Object);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<ArgumentException>(() => service.SetArchivedAsync(0, true));
+    }
+
+    [Fact]
+    public async Task SetArchivedAsync_WithUnknownId_ThrowsKeyNotFoundException()
+    {
+        // Arrange
+        using var context = GetDbContext();
+        var mockLogger = new Mock<ILogger<VehicleService>>();
+        IVehicleService service = new VehicleService(context, mockLogger.Object);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => service.SetArchivedAsync(999, true));
+    }
 }

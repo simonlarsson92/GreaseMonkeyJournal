@@ -9,15 +9,21 @@
         <div class="col-12">
             <div class="card">
                 <div class="card-header">
-                    <div class="d-flex justify-content-between align-items-center">
+                    <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
                         <h5 class="card-title mb-0">Vehicle List</h5>
-                        <a href="/create-vehicle" class="btn btn-primary">
-                            <i class="bi bi-plus-circle me-2"></i>Create Vehicle
-                        </a>
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="form-check form-switch mb-0">
+                                <input id="showArchived" type="checkbox" class="form-check-input" @bind="showArchived" />
+                                <label class="form-check-label" for="showArchived">Show archived</label>
+                            </div>
+                            <a href="/create-vehicle" class="btn btn-primary">
+                                <i class="bi bi-plus-circle me-2"></i>Create Vehicle
+                            </a>
+                        </div>
                     </div>
                 </div>
                 <div class="card-body">
-                    @if (vehicles.Any())
+                    @if (visibleVehicles.Any())
                     {
                         <div class="table-responsive">
                             <table class="table table-hover">
@@ -33,11 +39,15 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach (var vehicle in vehicles)
+                                    @foreach (var vehicle in visibleVehicles)
                                     {
                                         <tr>
                                             <td>
                                                 <a href="/vehicle/@vehicle.Id" class="fw-semibold text-decoration-none">@vehicle.Make</a>
+                                                @if (vehicle.IsArchived)
+                                                {
+                                                    <span class="badge bg-secondary ms-2">Archived</span>
+                                                }
                                             </td>
                                             <td>@vehicle.Model</td>
                                             <td>@vehicle.Year</td>
@@ -66,6 +76,13 @@
                             </table>
                         </div>
                     }
+                    else if (vehicles.Any())
+                    {
+                        <div class="alert alert-info" role="alert">
+                            <i class="bi bi-info-circle me-2"></i>
+                            There are no active vehicles. Turn on "Show archived" to see archived vehicles.
+                        </div>
+                    }
                     else
                     {
                         <div class="alert alert-info" role="alert">
@@ -82,6 +99,9 @@
 @code {
     [Inject] private IVehicleService VehicleService { get; set; } = default!;
     private List<Vehicle> vehicles = new();
+    private bool showArchived;
+
+    private List<Vehicle> visibleVehicles => vehicles.FilterByArchived(showArchived).ToList();
 
     protected override async Task OnInitializedAsync()
     {

@@ -20,6 +20,9 @@ public class Vehicle
     // Optional serial number, used for Tractor Implements which have no registration
     public string? SerialNumber { get; set; }
 
+    // Archived vehicles are hidden from everyday views (dashboard, dropdowns, reminder emails) but keep their history
+    public bool IsArchived { get; set; }
+
     // Navigation property for reminders
     public ICollection<Reminder> Reminders { get; set; } = new List<Reminder>();
 

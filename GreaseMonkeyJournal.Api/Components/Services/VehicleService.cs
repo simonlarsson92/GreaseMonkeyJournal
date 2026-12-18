@@ -93,6 +93,29 @@ public class VehicleService : IVehicleService
             throw new InvalidOperationException("Failed to retrieve vehicles from the database.", ex);
         }
     }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// This implementation filters on <see cref="Vehicle.IsArchived"/> in the database query.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when the database context has been disposed or when there are connectivity issues.
+    /// </exception>
+    async Task<List<Vehicle>> IVehicleService.GetActiveAsync()
+    {
+        _logger.LogDebug("Retrieving active vehicles from database");
+        try
+        {
+            var vehicles = await _context.Vehicles.Where(v => !v.IsArchived).ToListAsync();
+            _logger.LogInformation("Retrieved {VehicleCount} active vehicles from database", vehicles.Count);
+            return vehicles;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to retrieve active vehicles from database");
+            throw new InvalidOperationException("Failed to retrieve active vehicles from the database.", ex);
+        }
+    }
     
     /// <inheritdoc />
     /// <remarks>
@@ -219,6 +242,49 @@ public class VehicleService : IVehicleService
         {
             _logger.LogError(ex, "Failed to update vehicle with ID: {VehicleId}", vehicle.Id);
             throw new InvalidOperationException("Failed to update the vehicle in the database.", ex);
+        }
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// This implementation loads the tracked entity and changes only its archive flag, so no
+    /// related records are touched.
+    /// </remarks>
+    /// <exception cref="ArgumentException">
+    /// Thrown when the provided ID is less than or equal to zero.
+    /// </exception>
+    /// <exception cref="KeyNotFoundException">
+    /// Thrown when no vehicle exists with the specified ID.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when the database context has been disposed or when there are connectivity issues.
+    /// </exception>
+    async Task IVehicleService.SetArchivedAsync(int id, bool isArchived)
+    {
+        if (id <= 0)
+        {
+            _logger.LogWarning("Attempted to set archive flag on vehicle with invalid ID: {VehicleId}", id);
+            throw new ArgumentException("Vehicle ID must be a positive integer.", nameof(id));
+        }
+
+        _logger.LogInformation("Setting IsArchived={IsArchived} on vehicle with ID: {VehicleId}", isArchived, id);
+        try
+        {
+            var vehicle = await _context.Vehicles.FindAsync(id);
+            if (vehicle == null)
+            {
+                _logger.LogWarning("Attempted to set archive flag on non-existent vehicle with ID: {VehicleId}", id);
+                throw new KeyNotFoundException($"Vehicle with ID {id} was not found.");
+            }
+
+            vehicle.IsArchived = isArchived;
+            await _context.SaveChangesAsync();
+            _logger.LogInformation("Successfully set IsArchived={IsArchived} on vehicle with ID: {VehicleId}", isArchived, id);
+        }
+        catch (Exception ex) when (!(ex is KeyNotFoundException))
+        {
+            _logger.LogError(ex, "Failed to set archive flag on vehicle with ID: {VehicleId}", id);
+            throw new InvalidOperationException($"Failed to update archive status of vehicle with ID {id}.", ex);
         }
     }
     
