@@ -123,6 +123,9 @@ public class VehicleLogTests : BunitContext
         entries.Add(Entry(6, Car, "Repair", new DateTime(2024, 5, 1), "Exhaust weld"));
         var cut = RenderAll(entries);
 
+        var options = cut.FindAll("#filter-type option").Select(o => o.TextContent.Trim()).ToList();
+        Assert.Equal(new[] { "All types" }.Concat(LogEntryTypes.All.Select(t => t.Label)), options);
+
         cut.Find("#filter-type").Change("repair");
 
         Assert.Equal(new[] { "Brake pads", "Exhaust weld", "Hydraulic hose" }, Descriptions(cut).OrderBy(d => d));
