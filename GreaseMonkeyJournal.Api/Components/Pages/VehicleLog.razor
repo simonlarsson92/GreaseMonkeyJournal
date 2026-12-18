@@ -132,7 +132,15 @@
                         {
                             <li class="list-group-item px-0">
                                 <a href="/api/attachments/@att.Id" target="_blank" class="d-flex align-items-center gap-2">
-                                    <i class="bi @GetAttachmentIcon(att.ContentType)"></i>
+                                    @if (att.ContentType.StartsWith("image/") && !failedThumbnailIds.Contains(att.Id))
+                                    {
+                                        var attachmentId = att.Id;
+                                        <img src="/api/attachments/@att.Id" alt="@att.FileName" loading="lazy" width="48" height="48" class="attachment-thumb" @onerror="() => failedThumbnailIds.Add(attachmentId)" />
+                                    }
+                                    else
+                                    {
+                                        <i class="bi @GetAttachmentIcon(att.ContentType)"></i>
+                                    }
                                     <span class="text-truncate">@att.FileName</span>
                                     <small class="text-muted ms-auto text-nowrap">@FormatFileSize(att.FileSizeBytes)</small>
                                 </a>
@@ -191,6 +199,7 @@
     private bool showDialog = false;
     private bool showAttachmentsModal = false;
     private LogEntry? attachmentViewEntry;
+    private readonly HashSet<int> failedThumbnailIds = new();
     private bool showSuccessMessage = false;
     private string successMessage = "";
     private AddLogEntryDialog? dialogComponent;
