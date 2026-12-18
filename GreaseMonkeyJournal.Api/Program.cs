@@ -102,6 +102,16 @@ try
         return Results.File(download.Content, download.ContentType, download.FileName);
     });
 
+    // Backup export: streams a zip of every table plus attachment files straight to the response
+    app.MapGet("/api/backup", async (HttpContext httpContext, IBackupService backupService) =>
+    {
+        var response = httpContext.Response;
+        response.ContentType = "application/zip";
+        response.Headers.ContentDisposition = $"attachment; filename=\"greasemonkey-backup-{DateTime.Now:yyyy-MM-dd-HHmm}.zip\"";
+        response.Headers.CacheControl = "no-store";
+        await backupService.WriteBackupAsync(response.Body, httpContext.RequestAborted);
+    });
+
     app.MapStaticAssets();
     app.MapRazorComponents<App>()
         .AddInteractiveServerRenderMode();
