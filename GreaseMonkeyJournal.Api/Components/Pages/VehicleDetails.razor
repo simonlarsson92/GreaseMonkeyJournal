@@ -347,6 +347,13 @@
                 </div>
             </div>
         </div>
+
+        <!-- Parts & consumables -->
+        <div class="row mt-4">
+            <div class="col-12">
+                <VehiclePartsSection VehicleId="@VehicleId" FormatCurrency="FormatCurrency" OnChanged="HandlePartsChangedAsync" />
+            </div>
+        </div>
     }
 </div>
 
@@ -518,6 +525,12 @@
             editModel = new VehicleInfoCard();
         cards = await InfoCardService.GetByVehicleIdAsync(VehicleId);
         successMessage = "Information card deleted.";
+        await ShowSuccessAsync();
+    }
+
+    private async Task HandlePartsChangedAsync(string message)
+    {
+        successMessage = message;
         await ShowSuccessAsync();
     }
 
