@@ -1,3 +1,4 @@
+using System.Globalization;
 using Bunit;
 using GreaseMonkeyJournal.Api.Components.Models;
 using GreaseMonkeyJournal.Components.Pages;
@@ -6,7 +7,8 @@ namespace GreaseMonkeyJournal.Tests.Components;
 
 public class SpendingBarChartTests : BunitContext
 {
-    private static string Format(decimal amount) => $"${amount:0.00}";
+    private static string Format(decimal amount) =>
+        "$" + amount.ToString("0.00", CultureInfo.InvariantCulture);
 
     [Fact]
     public void RendersOneBarPerChartBar_WithLabelAndFormattedAmount()
