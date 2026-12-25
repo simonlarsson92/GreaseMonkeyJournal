@@ -8,24 +8,23 @@ namespace GreaseMonkeyJournal.Tests.Components;
 public class NavMenuTests : BunitContext
 {
     [Fact]
-    public void NavMenu_HasSettingsLink_AndNoCreateVehicleLink()
+    public void NavMenu_HasNoSettingsLink_AndNoCreateVehicleLink()
     {
         var cut = Render<NavMenu>();
 
         var links = cut.FindAll("a");
-        var settings = Assert.Single(links, a => a.GetAttribute("href") == "settings");
-        Assert.Contains("Settings", settings.TextContent);
+        Assert.DoesNotContain(links, a => a.GetAttribute("href") is "settings" or "/settings");
         Assert.DoesNotContain(links, a => a.GetAttribute("href") == "create-vehicle");
     }
 
     [Fact]
-    public void NavMenu_OnSettingsPage_MarksSettingsLinkActive()
+    public void NavMenu_OnRemindersPage_MarksRemindersLinkActive()
     {
-        Services.GetRequiredService<NavigationManager>().NavigateTo("settings");
+        Services.GetRequiredService<NavigationManager>().NavigateTo("reminders");
 
         var cut = Render<NavMenu>();
 
-        Assert.Contains("active", cut.Find("a[href=settings]").ClassList);
-        Assert.DoesNotContain("active", cut.Find("a[href=reminders]").ClassList);
+        Assert.Contains("active", cut.Find("a[href=reminders]").ClassList);
+        Assert.DoesNotContain("active", cut.Find("a[href=vehicles]").ClassList);
     }
 }

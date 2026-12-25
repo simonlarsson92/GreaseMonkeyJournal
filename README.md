@@ -380,7 +380,7 @@ SMTP_FROM_NAME=Grease Monkey Journal
 
 After configuring SMTP settings, users can manage notification preferences through the Settings page:
 
-1. Navigate to **Settings** in the application menu
+1. Open **Settings** with the gear icon in the top navigation bar
 2. Enter your email address
 3. Enable notifications and choose which reminders to receive:
    - **7 days before** - Advance warning
